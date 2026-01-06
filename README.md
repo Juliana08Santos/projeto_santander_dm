@@ -1125,3 +1125,7 @@ Toda contribuição é bem-vinda!
 © 2026 Juliana Santos - Academia Santander Data Master
 
 </div>
+
+
+## Estrutura do Projeto
+Pipeline de dados implementado.
