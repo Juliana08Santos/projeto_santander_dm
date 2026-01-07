@@ -105,3 +105,5 @@ DATETIME_COLUMNS = ["date", "extracted_at"]
 # ==================== PARTICIONAMENTO ====================
 # Por qual coluna particionar os dados? (melhora performance!)
 DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
+
+# Configuracao de ambiente
