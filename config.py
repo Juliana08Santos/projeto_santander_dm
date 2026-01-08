@@ -107,3 +107,5 @@ DATETIME_COLUMNS = ["date", "extracted_at"]
 DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
 
 # Configuracao de ambiente
+
+# Conexao Databricks configurada
