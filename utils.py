@@ -166,3 +166,5 @@ def safe_column_rename(df, column_map: dict) -> tuple:
         logger.debug(f"⏭️ Colunas que não existiam (pulamos): {skipped}")
     
     return df, renamed, skipped
+
+# Funcoes utilitarias
