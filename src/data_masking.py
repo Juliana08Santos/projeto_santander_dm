@@ -194,3 +194,5 @@ class DataMasking:
             df_masked = df_masked.drop(columns=[col_name])
         
         return df_masked, token_map
+
+# Data masking adicionado
