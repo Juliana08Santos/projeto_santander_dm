@@ -41,3 +41,5 @@ echo Ou execute via terminal:
 echo   python src/data_pipeline.py
 echo.
 pause
+
+REM Instalacao atualizada
