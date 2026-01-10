@@ -222,3 +222,5 @@ class ContinuousPolling:
                 'is_active': self.active
             }
         return {'is_active': False}
+
+# Polling implementado
