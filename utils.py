@@ -168,3 +168,5 @@ def safe_column_rename(df, column_map: dict) -> tuple:
     return df, renamed, skipped
 
 # Funcoes utilitarias
+
+# Validacoes implementadas
