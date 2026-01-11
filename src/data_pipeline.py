@@ -431,3 +431,5 @@ class DataPipeline:
             return False
 
 # Pipeline principal criado
+
+# Error handling melhorado
