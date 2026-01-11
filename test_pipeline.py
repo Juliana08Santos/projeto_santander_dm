@@ -269,3 +269,5 @@ class TestRetryLogic(unittest.TestCase):
 if __name__ == '__main__':
     # Executar todos os testes
     unittest.main(verbosity=2)
+
+# Testes adicionados
