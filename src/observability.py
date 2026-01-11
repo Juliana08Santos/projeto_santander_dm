@@ -270,3 +270,5 @@ class ObservabilityMonitor:
             print("\n Últimos 5 alertas:")
             for alert in self.alerts[-5:]:
                 print(f"   {alert}")
+
+# Observabilidade implementada
