@@ -429,3 +429,5 @@ class DataPipeline:
             return True
         except Exception:
             return False
+
+# Pipeline principal criado
