@@ -172,3 +172,5 @@ def safe_column_rename(df, column_map: dict) -> tuple:
 # Validacoes implementadas
 
 # Validacoes de schema
+
+# Cache implementado
