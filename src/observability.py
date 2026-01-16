@@ -272,3 +272,5 @@ class ObservabilityMonitor:
                 print(f"   {alert}")
 
 # Observabilidade implementada
+
+# Metricas de qualidade
