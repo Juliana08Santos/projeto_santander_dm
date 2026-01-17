@@ -1129,3 +1129,7 @@ Toda contribuição é bem-vinda!
 
 ## Estrutura do Projeto
 Pipeline de dados implementado.
+
+
+## Setup
+Processo de setup documentado.
