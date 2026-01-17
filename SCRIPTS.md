@@ -177,3 +177,7 @@ where python
 ### Erro ao instalar dependências
 - Solução: Atualize o pip primeiro: `pip install --upgrade pip`
 - Ou tente: `python -m pip install -r requirements.txt`
+
+
+## Exemplos
+Exemplos de uso adicionados.
