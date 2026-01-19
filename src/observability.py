@@ -276,3 +276,5 @@ class ObservabilityMonitor:
 # Metricas de qualidade
 
 # Monitoramento implementado
+
+# Logging melhorado
