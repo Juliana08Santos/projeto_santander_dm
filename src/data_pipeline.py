@@ -441,3 +441,5 @@ class DataPipeline:
 # Bug corrigido
 
 # Backfill implementado
+
+# Queries otimizadas
