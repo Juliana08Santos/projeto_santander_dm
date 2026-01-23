@@ -111,3 +111,5 @@ DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
 # Conexao Databricks configurada
 
 # Configuracoes atualizadas
+
+# Particionamento configurado
