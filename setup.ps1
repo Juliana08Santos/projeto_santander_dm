@@ -51,3 +51,5 @@ Write-Host "Ou execute via terminal:" -ForegroundColor Cyan
 Write-Host "  python src/data_pipeline.py" -ForegroundColor White
 Write-Host ""
 Read-Host "Pressione Enter para sair"
+
+# Scripts de deploy
