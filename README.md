@@ -1133,3 +1133,7 @@ Pipeline de dados implementado.
 
 ## Setup
 Processo de setup documentado.
+
+
+## Documentacao Tecnica
+Documentacao adicionada.
