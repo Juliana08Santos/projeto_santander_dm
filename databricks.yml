@@ -21,3 +21,5 @@ targets:
   # prod:
   #   workspace:
   #     host: https://dbc-cd8c3979-e4b4.cloud.databricks.com
+
+# CI/CD configurado
