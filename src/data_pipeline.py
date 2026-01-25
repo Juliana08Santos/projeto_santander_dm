@@ -443,3 +443,5 @@ class DataPipeline:
 # Backfill implementado
 
 # Queries otimizadas
+
+# Data lineage tracking
