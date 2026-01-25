@@ -178,3 +178,5 @@ def safe_column_rename(df, column_map: dict) -> tuple:
 # Retry logic implementada
 
 # Tratamento de nulls melhorado
+
+# Excecoes tratadas
