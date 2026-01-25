@@ -280,3 +280,5 @@ class ObservabilityMonitor:
 # Logging melhorado
 
 # Alertas implementados
+
+# Logs detalhados
