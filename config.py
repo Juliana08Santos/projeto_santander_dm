@@ -113,3 +113,5 @@ DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
 # Configuracoes atualizadas
 
 # Particionamento configurado
+
+# Compressao implementada
