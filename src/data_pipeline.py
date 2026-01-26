@@ -445,3 +445,5 @@ class DataPipeline:
 # Queries otimizadas
 
 # Data lineage tracking
+
+# Memoria otimizada
