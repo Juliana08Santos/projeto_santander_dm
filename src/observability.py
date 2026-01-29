@@ -282,3 +282,5 @@ class ObservabilityMonitor:
 # Alertas implementados
 
 # Logs detalhados
+
+# Metricas SLA
