@@ -449,3 +449,5 @@ class DataPipeline:
 # Memoria otimizada
 
 # Duplicatas tratadas
+
+# Quality checks
