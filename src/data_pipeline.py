@@ -451,3 +451,5 @@ class DataPipeline:
 # Duplicatas tratadas
 
 # Quality checks
+
+# Batch otimizado
