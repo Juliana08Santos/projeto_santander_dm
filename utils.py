@@ -182,3 +182,5 @@ def safe_column_rename(df, column_map: dict) -> tuple:
 # Excecoes tratadas
 
 # Versionamento de schemas
+
+# Error handling global
