@@ -121,3 +121,5 @@ DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
 # Multiplas fontes
 
 # Config por ambiente
+
+# Seguranca melhorada
