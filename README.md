@@ -1137,3 +1137,7 @@ Processo de setup documentado.
 
 ## Documentacao Tecnica
 Documentacao adicionada.
+
+
+## Atualizacoes
+Codigo documentado.
