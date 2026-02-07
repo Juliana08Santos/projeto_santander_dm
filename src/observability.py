@@ -288,3 +288,5 @@ class ObservabilityMonitor:
 # Audit trail
 
 # Health checks
+
+# Metricas customizadas
