@@ -455,3 +455,5 @@ class DataPipeline:
 # Batch otimizado
 
 # Pipeline otimizado
+
+# Rate limiting
