@@ -125,3 +125,5 @@ DEFAULT_PARTITION_COL = "extracted_at"  # Particiona pela data de extração
 # Seguranca melhorada
 
 # Feature flags
+
+# Gestao de recursos
