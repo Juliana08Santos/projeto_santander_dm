@@ -453,3 +453,5 @@ class DataPipeline:
 # Quality checks
 
 # Batch otimizado
+
+# Pipeline otimizado
