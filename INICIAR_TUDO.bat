@@ -36,13 +36,39 @@ if errorlevel 1 (
 )
 
 echo.
+echo ========================================
+echo ETAPA 3: EXECUCAO AUTOMATICA DOS NOTEBOOKS
+echo ========================================
+echo.
+echo Deseja executar todos os notebooks automaticamente?
+echo (Isso vai gerar todas as visualizacoes e analises)
+echo.
+choice /C SN /M "Executar notebooks agora? (S/N)"
+if errorlevel 2 goto pular_notebooks
+if errorlevel 1 goto executar_notebooks
+
+:executar_notebooks
+python executar_notebooks.py
+if errorlevel 1 (
+    echo.
+    echo AVISO: Alguns notebooks falharam
+    echo Verifique os logs acima para detalhes
+)
+goto fim
+
+:pular_notebooks
+echo Notebooks nao executados - voce pode executa-los depois com: executar_notebooks.bat
+
+:fim
+echo.
 echo ================================================
 echo SUCESSO! Projeto configurado e executado
 echo ================================================
 echo.
 echo Voce pode agora:
-echo 1. Abrir os notebooks no VS Code para ver detalhes
+echo 1. Ver os notebooks ja executados com todas as visualizacoes
 echo 2. Explorar os dados em: data/bronze, data/silver, data/gold
 echo 3. Rodar os testes: testar.bat
+echo 4. Re-executar notebooks: executar_notebooks.bat
 echo.
 pause

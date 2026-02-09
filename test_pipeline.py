@@ -99,9 +99,10 @@ class TestDateFormatting(unittest.TestCase):
         # Converter para string
         df['date'] = df['date'].astype(str)
         
-        # Verificar tipo
-        self.assertTrue(df['date'].dtype == 'object')
-        self.assertEqual(df['date'].iloc[0], '2025-01-01 00:00:00')
+        # Verificar tipo (compatível com Pandas 2.x que pode retornar 'string' ou 'object')
+        self.assertTrue(pd.api.types.is_string_dtype(df['date']))
+        # Verificar conteúdo (formato pode variar entre versões do Pandas)
+        self.assertTrue(df['date'].iloc[0].startswith('2025-01-01'))
     
     def test_extracted_at_timestamp(self):
         """Testa criação de timestamp extracted_at."""

@@ -438,6 +438,8 @@ projeto_santander_dm/
 │   ├── INICIAR_TUDO.bat                 # Setup + execução completa
 │   ├── instalar.bat                     # Instalação de dependências
 │   ├── executar.bat                     # Execução do pipeline
+│   ├── executar_notebooks.bat           # Execução automática de notebooks
+│   ├── executar_notebooks.py            # Script Python para notebooks
 │   ├── testar.bat                       # Testes automatizados
 │   └── setup.ps1                        # Script PowerShell alternativo
 │
@@ -501,9 +503,14 @@ instalar.bat
 # 2. Executar pipeline
 executar.bat
 
-# 3. Executar testes (opcional)
+# 3. Executar notebooks automaticamente (gera visualizações)
+executar_notebooks.bat
+
+# 4. Executar testes (opcional)
 testar.bat
 ```
+
+**Nota:** O script `executar_notebooks.bat` executa todos os notebooks em sequência automaticamente, gerando todas as visualizações e análises sem precisar abrir cada um manualmente.
 
 ---
 
@@ -515,6 +522,9 @@ pip install -r requirements.txt
 
 # Executar via Python
 python src/data_pipeline.py
+
+# Executar notebooks automaticamente
+python executar_notebooks.py
 
 # Ou executar notebooks individualmente no VS Code/Jupyter
 ```
