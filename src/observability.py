@@ -1,6 +1,16 @@
 ﻿"""
-Observability - Sistema de observabilidade para monitoramento de pipelines de dados.
-Com rastreamento de métricas, alertas e verificação de SLAs.
+Sistema de observabilidade - o cara que fica de olho em tudo! 👀
+
+Sabe quando você quer saber:
+- "Quanto tempo tá levando para processar os dados?"
+- "Tá dando erro de vez em quando?"
+- "Os SLAs tão sendo cumpridos?"
+
+Esse módulo responde tudo isso! Ele acompanha cada execução do pipeline,
+registra métricas, dispara alertas quando algo sai fora do normal, e ainda
+te mostra um dashboard bonitinho com tudo organizado.
+
+É tipo ter um gerente chato (mas eficiente) monitorando tudo 24/7.
 """
 
 import logging

@@ -1,6 +1,14 @@
 """
-DataMasking - Classe para mascaramento de dados sensíveis (LGPD compliant).
-Implementa diferentes técnicas de anonimização: hashing, redação e tokenização.
+Aqui a gente protege dados sensíveis! 🔒
+
+Sabe quando você precisa trabalhar com CPF, email e telefone mas não pode deixar essas 
+informações expostas? Então, esse módulo resolve isso de 3 jeitos:
+
+1. Hash (SHA-256): Transforma CPF em código maluco que ninguém descobre o original
+2. Redação: Esconde parte do email/telefone (tipo j***@e***.com)  
+3. Tokenização: Troca nome real por um código (Cliente_00123)
+
+Tudo seguindo a LGPD direitinho, sem dor de cabeça!
 """
 
 import hashlib
@@ -11,24 +19,25 @@ from typing import Optional
 
 class DataMasking:
     """
-    Classe para mascaramento de dados sensíveis (LGPD compliant).
-    Implementa diferentes técnicas de anonimização.
+    O guardião dos seus dados sensíveis! 
+    
+    Usa várias técnicas para proteger informações pessoais sem perder a possibilidade
+    de fazer análises. É tipo ter um segurança na porta, mas que deixa passar o que importa.
     """
     
     @staticmethod
     def hash_cpf(cpf: str) -> Optional[str]:
         """
-        Mascara CPF usando SHA-256 (irreversível).
-        Mantém consistência para joins/agregações.
+        Transforma CPF em um código irreversível (ninguém consegue descobrir o original!).
         
-        Args:
-            cpf: CPF no formato "123.456.789-00"
+        Por que fazer isso?
+        - LGPD exige proteger CPF
+        - Mas a gente ainda precisa fazer análises
+        - Hash resolve: mesmo CPF sempre vira o mesmo código
+        - Dá pra agrupar e contar, mas sem expor dados reais
         
-        Returns:
-            Hash SHA-256 em hexadecimal (64 chars)
-        
-        Example:
-            "123.456.789-00" -> "a3f5b9c2d8e1f4a7..."
+        Exemplo:
+            "123.456.789-00" vira "a3f5b9c2d8e1f4a7..." (64 caracteres)
         """
         if pd.isna(cpf) or not cpf:
             return None

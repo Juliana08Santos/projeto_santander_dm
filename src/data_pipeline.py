@@ -1,6 +1,12 @@
 """
-DataPipeline - Sistema centralizado para trabalhar com dados.
-Funciona tanto no Databricks (Delta Lake) quanto no seu computador (Parquet).
+Aqui é onde a mágica acontece! Este módulo cuida de todo o fluxo de dados.
+
+Pensa nele como um assistente que:
+- Pega dados de qualquer lugar (APIs, arquivos, bancos de dados)
+- Salva tudo organizadinho (no seu computador ou na nuvem)
+- Garante que nada quebra no meio do caminho
+
+Funciona tanto no Databricks (quando você quer escalar forte) quanto local (para testar rápido).
 """
 
 import logging
@@ -13,15 +19,15 @@ import pandas as pd
 # Configurar logger
 logger = logging.getLogger(__name__)
 
-# Tentar importar PySpark (só funciona no Databricks)
+# Tentando usar PySpark (só funciona no Databricks mesmo)
 try:
     from pyspark.sql import DataFrame as SparkDataFrame
     SPARK_AVAILABLE = True
 except ImportError:
     SPARK_AVAILABLE = False
-    logger.warning("PySpark não está disponível - vou usar Parquet no computador local")
+    logger.info("Sem Spark por aqui, mas tudo bem! Vamos usar Pandas que funciona perfeitamente no seu computador :)")
 
-# Como traduzir os nomes de colunas para um padrão mais fácil
+# Deixa eu traduzir esses nomes malucos de coluna para algo que a gente entenda melhor
 COLUMN_MAPPING = {
     'Date': 'date',
     'Open': 'open',

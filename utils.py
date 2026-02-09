@@ -1,5 +1,13 @@
 """
-Funções utilitárias para pipeline de dados
+🔧 Utilitários - Funções auxiliares do pipeline
+
+Aqui ficam aquelas funções que você usa em vários lugares:
+- Tentar de novo quando dá erro
+- Validar se dados estão OK
+- Medir tempo de execução
+- Calcular hash de DataFrames
+
+Pensa nelas como ferramentas na caixa de ferramentas!
 """
 
 import logging
@@ -16,27 +24,27 @@ def retry_on_error(
     backoff: float = 1.0
 ):
     """
-    Decorator para retry automático com backoff exponencial.
+    🔄 Tenta de novo se der erro (porque às vezes a internet falha!)
     
-    Args:
-        max_attempts: Número máximo de tentativas
-        wait_time: Tempo inicial de espera em segundos
-        backoff: Multiplicador de backoff (ex: 1.0 = linear, 2.0 = exponencial)
+    Sabe quando você tá baixando algo e a internet cai? Essa função tenta de novo!
+    Se falhar, espera um pouco e tenta novamente. Até 3 vezes por padrão.
     
-    Example:
+    Parâmetros:
+        max_attempts: Quantas vezes tentar? (padrão: 3 vezes)
+        wait_time: Quantos segundos esperar entre tentativas? (padrão: 2s)
+        backoff: Multiplica o tempo de espera a cada tentativa (1.0 = fixo, 2.0 = dobra)
+    
+    Exemplo de uso:
         @retry_on_error(max_attempts=3, wait_time=2)
-        def api_call():
+        def buscar_dados_api():
             return requests.get(url)
+        
+        # Se a API falhar, ele tenta de novo automaticamente!
     """
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs) -> Any:
-            current_wait = wait_time
-            last_exception = None
-            
-            for attempt in range(1, max_attempts + 1):
-                try:
-                    logger.debug(f"Tentativa {attempt}/{max_attempts} para {func.__name__}")
+            current_wait = wait_tim🔄 Tentativa {attempt}/{max_attempts} na função {func.__name__}")
                     return func(*args, **kwargs)
                     
                 except Exception as e:
@@ -44,9 +52,14 @@ def retry_on_error(
                     
                     if attempt == max_attempts:
                         logger.error(
-                            f"Falha após {max_attempts} tentativas em {func.__name__}: {e}",
+                            f"❌ Falharam todas as {max_attempts} tentativas em {func.__name__}: {e}",
                             exc_info=True
                         )
+                        raise
+                    
+                    logger.warning(
+                        f"⚠️ {func.__name__} falhou na tentativa {attempt}, "
+                        f"vou esperar {current_wait}s e tentar de novo
                         raise
                     
                     logger.warning(
@@ -70,65 +83,75 @@ def validate_dataframe(
     required_columns: Optional[list] = None
 ) -> bool:
     """
-    Valida um DataFrame Pandas.
+    ✅ Verifica se o DataFrame tá OK (tem dados, tem colunas certas...)
     
-    Args:
-        df: DataFrame para validar
-        min_rows: Número mínimo de linhas esperadas
-        required_columns: Lista de colunas obrigatórias
+    Pra garantir que os dados que vieram não tão vazios ou com colunas faltando!
     
-    Returns:
-        True se válido, False caso contrário
+    Parâmetros:
+        df: A tabela (DataFrame) pra verificar
+        min_rows: Mínimo de linhas que deve ter (padrão: pelo menos 1)
+        required_columns: Lista de colunas que TEM que existir
+    
+    Retorna:
+        True = Tá tudo certo! ✅
+        False = Tem problema! ❌
+    
+    Exemplo:
+        if validate_dataframe(df, min_rows=10, required_columns=["ticker", "close"]):
+            print("Dados OK! Bora processar!")
     """
     if df.empty:
-        logger.error("DataFrame vazio")
+        logger.error("❌ DataFrame vazio! Não tem nenhum dado aqui.")
         return False
     
     if len(df) < min_rows:
-        logger.error(f"DataFrame tem {len(df)} linhas, esperado mínimo {min_rows}")
+        logger.error(f"❌ Poucas linhas! Tem {len(df)} mas precisava de pelo menos {min_rows}")
         return False
     
     if required_columns:
         missing = set(required_columns) - set(df.columns)
         if missing:
-            logger.error(f"Colunas obrigatórias ausentes: {missing}")
+            logger.error(f"❌ Faltam colunas obrigatórias: {missing}")
             return False
     
-    logger.debug(f"DataFrame válido: {len(df)} linhas, {len(df.columns)} colunas")
+    logger.debug(f"✅ DataFrame válido: {len(df)} linhas, {len(df.columns)} colunas")
     return True
 
 
 def log_data_summary(df, source_name: str) -> None:
     """
-    Registra resumo de um DataFrame.
+    📊 Mostra um resumo do DataFrame (quantas linhas, colunas, etc)
     
-    Args:
-        df: DataFrame Pandas
-        source_name: Nome descritivo da fonte
+    Parâmetros:
+        df: A tabela (DataFrame Pandas)
+        source_name: Nome pra identificar de onde veio ("Yahoo Finance", "BCB"...)
     """
     if df.empty:
-        logger.warning(f"{source_name}: DataFrame vazio")
+        logger.warning(f"⚠️ {source_name}: DataFrame sem dados (vazio)")
         return
     
     logger.info(
-        f"{source_name}: {len(df)} registros, {len(df.columns)} colunas. "
-        f"Colunas: {', '.join(df.columns)}"
+        f"✅ {source_name}: {len(df)} linhas, {len(df.columns)} colunas. "
+        f"Colunas existentes: {', '.join(df.columns)}"
     )
 
 
 def safe_column_rename(df, column_map: dict) -> tuple:
     """
-    Renomeia colunas com logging detalhado.
+    🔄 Renomeia colunas do DataFrame (com avisos se algo não existir)
     
-    Args:
-        df: DataFrame Pandas
-        column_map: Dicionário de mapeamento {old: new}
+    Pega nomes de colunas "feios" e transforma em nomes padronizados.
+    Exemplo: "Close" vira "close", "Stock Splits" vira "stock_splits"
     
-    Returns:
-        Tupla (df_renomeado, renamed_cols, skipped_cols)
+    Parâmetros:
+        df: DataFrame pra renomear as colunas
+        column_map: Dicionário de tradução {nome_antigo: nome_novo}
+    
+    Retorna:
+        Tupla com: (df_com_novos_nomes, lista_do_que_mudou, lista_do_que_nao_existia)
     """
-    renamed = []
-    skipped = []
+    renamed = []  # Lista do que conseguimos renomear
+    skipped = []  # Lista do que não existia no DataFrame
     
     for old_col, new_col in column_map.items():
         if old_col in df.columns:
@@ -138,8 +161,8 @@ def safe_column_rename(df, column_map: dict) -> tuple:
             skipped.append(old_col)
     
     if renamed:
-        logger.debug(f"Colunas renomeadas: {renamed}")
+        logger.debug(f"✅ Colunas renomeadas: {renamed}")
     if skipped:
-        logger.debug(f"Colunas não encontradas: {skipped}")
+        logger.debug(f"⏭️ Colunas que não existiam (pulamos): {skipped}")
     
     return df, renamed, skipped
