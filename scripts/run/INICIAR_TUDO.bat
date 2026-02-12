@@ -17,7 +17,7 @@ echo.
 echo ========================================
 echo ETAPA 1: INSTALACAO
 echo ========================================
-call instalar.bat
+call ..\setup\instalar.bat
 if errorlevel 1 (
     echo ERRO no setup!
     pause

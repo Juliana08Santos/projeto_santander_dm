@@ -7,7 +7,7 @@ echo.
 echo Executando testes automatizados...
 echo.
 
-pytest test_pipeline.py -v
+pytest ..\..\tests\test_pipeline.py -v
 
 if errorlevel 1 (
     echo.

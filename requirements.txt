@@ -4,10 +4,20 @@
 # Core Data Processing
 pandas>=2.0.0
 numpy>=1.24.0
+requests>=2.31.0
 
 # Data Sources
 yfinance>=0.2.28
 requests>=2.31.0
+
+# Streaming (Kafka)
+kafka-python>=2.0.2
+
+# Security
+cryptography>=41.0.0
+
+# Data Quality
+great-expectations>=0.18.0
 
 # Visualization
 matplotlib>=3.7.0

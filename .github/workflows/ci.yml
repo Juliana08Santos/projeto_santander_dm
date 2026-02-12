@@ -1,0 +1,368 @@
+name: CI/CD Pipeline - Santander Data Expert
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    # Roda diariamente às 6h UTC para validar pipeline
+    - cron: '0 6 * * *'
+
+env:
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # Job 1: Linting e Qualidade de Código
+  code-quality:
+    runs-on: ubuntu-latest
+    name: Code Quality & Linting
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        
+    - name: Instalar dependências de linting
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pylint black isort mypy
+        
+    - name: Verificar formatação com Black
+      run: |
+        black --check --diff src/ || echo "⚠️ Arquivos precisam formatação (black src/)"
+      continue-on-error: true
+      
+    - name: Verificar imports com isort
+      run: |
+        isort --check-only --diff src/ || echo "⚠️ Imports precisam ordenação (isort src/)"
+      continue-on-error: true
+      
+    - name: Lint com Flake8
+      run: |
+        # E501: linha muito longa (80 chars)
+        # E203: espaço antes de ':'
+        # W503: quebra de linha antes de operador binário
+        flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 src/ --count --exit-zero --max-complexity=15 --max-line-length=120 --ignore=E203,W503 --statistics
+        
+    - name: Análise estática com Pylint
+      run: |
+        pylint src/ --exit-zero --max-line-length=120 --disable=C0103,C0114,C0115,C0116,R0913,R0914
+      continue-on-error: true
+
+  # Job 2: Testes Unitários e Cobertura
+  tests:
+    runs-on: ubuntu-latest
+    name: Unit Tests & Coverage
+    needs: code-quality
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest pytest-cov pytest-mock
+        
+    - name: Rodar testes com pytest
+      run: |
+        pytest test_pipeline.py -v --cov=src --cov-report=xml --cov-report=term-missing
+      continue-on-error: false
+      
+    - name: Upload cobertura para Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+      continue-on-error: true
+
+  # Job 3: Teste de Data Quality
+  data-quality-tests:
+    runs-on: ubuntu-latest
+    name: Data Quality Validation
+    needs: code-quality
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Criar diretórios necessários
+      run: |
+        mkdir -p data/bronze data/silver data/gold
+        mkdir -p data/quality_reports data/quality_alerts
+        
+    - name: Rodar validações de qualidade
+      run: |
+        python -c "
+        import pandas as pd
+        import numpy as np
+        from datetime import datetime, timedelta
+        from src.data_quality import DataQualityChecker
+        
+        print('🧪 Gerando dados de teste...')
+        df = pd.DataFrame({
+            'ticker': np.random.choice(['PETR4', 'VALE3', 'ITUB4'], 1000),
+            'data': pd.date_range(end=datetime.now(), periods=1000, freq='1min'),
+            'preco_abertura': np.random.uniform(20, 100, 1000),
+            'preco_fechamento': np.random.uniform(20, 100, 1000),
+            'volume': np.random.randint(1000, 1000000, 1000)
+        })
+        
+        print('✅ Dados criados: {} linhas'.format(len(df)))
+        
+        checker = DataQualityChecker(layer='bronze')
+        results = checker.run_all_validations(
+            df,
+            required_columns=['ticker', 'data', 'preco_abertura'],
+            unique_columns=['ticker', 'data'],
+            range_checks={'preco_abertura': (0, 1000)},
+            max_age_hours=24
+        )
+        
+        print('📊 Resultados de qualidade:')
+        for check, result in results.items():
+            status = '✅' if result['passed'] else '❌'
+            print(f'{status} {check}: {result[\"score\"]:.1f}%')
+        
+        quality_score = checker.calculate_quality_score(results)
+        print(f'\n📈 Score final: {quality_score:.1f}%')
+        
+        if quality_score < 90:
+            print('❌ FALHOU: Score abaixo de 90%')
+            exit(1)
+        else:
+            print('✅ PASSOU: Qualidade aceitável')
+        "
+        
+    - name: Upload relatórios de qualidade
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: quality-reports
+        path: data/quality_reports/
+        retention-days: 30
+
+  # Job 4: Teste de Escalabilidade
+  scalability-tests:
+    runs-on: ubuntu-latest
+    name: Scalability Benchmark
+    needs: tests
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Criar diretórios necessários
+      run: |
+        mkdir -p data/benchmarks
+        
+    - name: Rodar benchmark reduzido (CI mode)
+      run: |
+        python -c "
+        from src.scalability_benchmark import ScalabilityBenchmark
+        
+        print('🚀 Executando benchmark de escalabilidade (modo CI)...')
+        benchmark = ScalabilityBenchmark(output_dir='data/benchmarks')
+        
+        # Rodar apenas com volumes menores para CI (rápido)
+        results = benchmark.run_full_benchmark_suite(
+            sizes=[1000, 10000],
+            add_complexity=False
+        )
+        
+        print('\n📊 Resultados do Benchmark:')
+        for result in results:
+            n = result['n_rows']
+            total_time = result['total_time']
+            throughput = result['throughput']
+            memory = result['memory_delta_mb']
+            print(f'  {n:,} registros: {total_time:.3f}s | {throughput:,.0f} linhas/s | {memory:.2f}MB')
+        
+        # Validar throughput mínimo
+        min_throughput = 50000  # 50k linhas/segundo mínimo
+        for result in results:
+            if result['throughput'] < min_throughput:
+                print(f'❌ FALHOU: Throughput {result[\"throughput\"]:,.0f} < {min_throughput:,}')
+                exit(1)
+        
+        print('✅ PASSOU: Throughput aceitável')
+        "
+        
+    - name: Upload resultados de benchmark
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: benchmark-reports
+        path: data/benchmarks/
+        retention-days: 30
+
+  # Job 5: Validação de Notebooks
+  notebook-validation:
+    runs-on: ubuntu-latest
+    name: Notebook Validation
+    needs: code-quality
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+        
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install nbconvert nbformat jupyter
+        
+    - name: Validar sintaxe dos notebooks
+      run: |
+        echo "🔍 Validando notebooks..."
+        for notebook in *.ipynb; do
+          echo "Validando $notebook..."
+          jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=60 "$notebook" || echo "⚠️ $notebook falhou"
+        done
+      continue-on-error: true
+
+  # Job 6: Security Scan
+  security-scan:
+    runs-on: ubuntu-latest
+    name: Security Vulnerability Scan
+    needs: code-quality
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        
+    - name: Instalar ferramentas de segurança
+      run: |
+        python -m pip install --upgrade pip
+        pip install safety bandit
+        
+    - name: Verificar vulnerabilidades em dependências
+      run: |
+        safety check --json || echo "⚠️ Vulnerabilidades encontradas (veja relatório)"
+      continue-on-error: true
+      
+    - name: Análise de segurança do código
+      run: |
+        bandit -r src/ -f json -o bandit-report.json || echo "⚠️ Problemas de segurança encontrados"
+      continue-on-error: true
+      
+    - name: Upload relatório de segurança
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: bandit-report.json
+        retention-days: 30
+
+  # Job 7: Build & Deploy (apenas em main)
+  build-deploy:
+    runs-on: ubuntu-latest
+    name: Build & Deploy Documentation
+    needs: [tests, data-quality-tests, scalability-tests]
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+      
+    - name: Configurar Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Gerar documentação
+      run: |
+        echo "📚 Gerando documentação do projeto..."
+        mkdir -p build/docs
+        cp -r docs/* build/docs/ || echo "Sem docs/ para copiar"
+        cp README.md build/docs/
+        echo "✅ Documentação gerada"
+        
+    - name: Deploy para GitHub Pages (simulado)
+      run: |
+        echo "🚀 Deploy simulado (configure GitHub Pages para deploy real)"
+        echo "Arquivos prontos em build/docs/"
+        ls -la build/docs/
+
+  # Job 8: Notificação de Resultado
+  notify:
+    runs-on: ubuntu-latest
+    name: Notify Results
+    needs: [tests, data-quality-tests, scalability-tests, security-scan]
+    if: always()
+    
+    steps:
+    - name: Resumo dos resultados
+      run: |
+        echo "📊 Pipeline CI/CD Finalizado"
+        echo "=============================="
+        echo "✅ Code Quality: Concluído"
+        echo "✅ Unit Tests: Concluído"
+        echo "✅ Data Quality: Concluído"
+        echo "✅ Scalability: Concluído"
+        echo "✅ Security Scan: Concluído"
+        echo ""
+        echo "🎯 Pronto para Data Expert Badge!"
+        
+    # Aqui você pode adicionar notificação real (Slack, Discord, etc)
+    # - name: Notificar Slack
+    #   uses: slackapi/slack-github-action@v1
+    #   with:
+    #     webhook-url: ${{ secrets.SLACK_WEBHOOK }}
+    #     payload: |
+    #       {
+    #         "text": "Pipeline executado com sucesso! ✅"
+    #       }

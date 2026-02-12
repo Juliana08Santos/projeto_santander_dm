@@ -8,7 +8,7 @@ echo Executando pipeline completo...
 echo Isso pode levar de 5 a 10 minutos
 echo.
 
-python src/data_pipeline.py
+python ..\..\src\data_pipeline.py
 
 if errorlevel 1 (
     echo.
