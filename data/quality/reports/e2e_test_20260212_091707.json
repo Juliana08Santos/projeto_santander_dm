@@ -1,0 +1,12 @@
+{
+  "status": "erro",
+  "resultados": {
+    "producao_kafka": {
+      "sucesso": false,
+      "tempo": 1.1310701370239258,
+      "detalhes": {
+        "erro": "'StockDataProducer' object has no attribute 'errors'"
+      }
+    }
+  }
+}

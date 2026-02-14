@@ -1,0 +1,15 @@
+startDelaySeconds: 0
+hostPort: 7071
+jmxUrl: ""
+username: ""
+password: ""
+ssl: false
+lowercaseOutputName: false
+lowercaseOutputLabelNames: false
+rules:
+  - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(.+)><>Value'
+    name: kafka_brokertopicmetrics_$1
+    type: GAUGE
+    help: 'Kafka Broker Topic Metrics $1'
+    labels:
+      topic: "$1"

@@ -1,0 +1,47 @@
+# Dockerfile do Producer
+# Imagem otimizada pra produção
+
+FROM python:3.11-slim
+
+LABEL maintainer="Santander Data Team"
+LABEL version="1.0"
+
+# Variáveis de ambiente
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Diretório de trabalho
+WORKDIR /app
+
+# Instala dependências do sistema
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copia requirements
+COPY requirements.txt .
+
+# Instala dependências Python
+RUN pip install --upgrade pip && \
+    pip install -r requirements.txt
+
+# Copia código fonte
+COPY src/ ./src/
+COPY config.py .
+COPY utils.py .
+
+# Usuário não-root (segurança)
+RUN useradd -m -u 1000 appuser && \
+    chown -R appuser:appuser /app
+
+USER appuser
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "from src.produtor_kafka import StockDataProducer; print('ok')" || exit 1
+
+# Comando padrão
+CMD ["python", "-u", "src/produtor_kafka.py"]

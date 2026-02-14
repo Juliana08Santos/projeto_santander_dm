@@ -27,6 +27,18 @@ wheels/
 .ipynb_checkpoints
 */.ipynb_checkpoints/*
 
+# Security - Certificates and Keys (LGPD compliance)
+*.jks
+*.p12
+*.pem
+*.key
+*.crt
+*.csr
+databricks-credentials.json
+aws-credentials.json
+*.env.local
+*.env.production
+
 # IDEs
 .vscode/
 .idea/
@@ -47,6 +59,8 @@ data/gold/*
 !data/gold/.gitkeep
 data/metadata/*
 !data/metadata/.gitkeep
+resultados_kafka/
+*.csv
 
 # Logs
 *.log

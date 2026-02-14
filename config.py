@@ -1,5 +1,5 @@
 """
-⚙️ Configurações do Pipeline - Tudo centralizado aqui!
+[CONFIG] Configurações do Pipeline - Tudo centralizado aqui!
 
 Aqui é onde você ajusta o comportamento do pipeline inteiro sem mexer no código real.
 Quer buscar mais ações? Mudar período? É só mudar aqui e pronto!
@@ -40,6 +40,36 @@ TICKERS_B3 = [
     "MGLU3.SA",  # Magazine Luiza - Varejo online
     "LREN3.SA"   # Lojas Renner - Moda e vestuário
 ]
+
+# ==================== BANCO DE DADOS (PostgreSQL + TimescaleDB) ====================
+# Configurações de conexão com segurança (usa variáveis de ambiente)
+import os
+
+POSTGRES_CONFIG = {
+    'host': os.getenv('POSTGRES_HOST', 'localhost'),
+    'port': int(os.getenv('POSTGRES_PORT', 5432)),
+    'database': os.getenv('POSTGRES_DB', 'santander_stocks'),
+    'user': os.getenv('POSTGRES_USER', 'admin'),
+    'password': os.getenv('POSTGRES_PASSWORD', 'admin123')
+}
+
+# ==================== KAFKA ====================
+# Configurações de streaming (segurança com env vars)
+KAFKA_CONFIG = {
+    'bootstrap_servers': os.getenv('KAFKA_BOOTSTRAP_SERVERS', 'localhost:9092'),
+    'topic': os.getenv('KAFKA_TOPIC', 'stock-prices'),
+    'consumer_group': os.getenv('KAFKA_CONSUMER_GROUP', 'santander-consumer-group')
+}
+
+# ==================== MINIO (S3-Compatible Storage) ====================
+# Armazenamento cloud local (segurança com env vars)
+MINIO_CONFIG = {
+    'endpoint': os.getenv('MINIO_ENDPOINT', 'localhost:9000'),
+    'access_key': os.getenv('MINIO_ACCESS_KEY', 'minioadmin'),
+    'secret_key': os.getenv('MINIO_SECRET_KEY', 'minioadmin'),
+    'bucket': os.getenv('MINIO_BUCKET', 'cloud'),
+    'secure': os.getenv('MINIO_SECURE', 'False').lower() == 'true'
+}
 
 # ==================== INDICADORES ECONÔMICOS (BANCO CENTRAL) ====================
 # Séries que vamos buscar do BCB - cada número é o código deles

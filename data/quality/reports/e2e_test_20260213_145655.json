@@ -1,0 +1,35 @@
+{
+  "status": "erro",
+  "resultados": {
+    "producao_kafka": {
+      "sucesso": true,
+      "tempo": 4.639484405517578,
+      "detalhes": {
+        "mensagens_enviadas": 10
+      }
+    },
+    "consumo_kafka": {
+      "sucesso": true,
+      "tempo": 5.679401397705078,
+      "detalhes": {
+        "mensagens_consumidas": 5
+      }
+    },
+    "persistencia_postgres": {
+      "sucesso": true,
+      "tempo": 6.959664583206177,
+      "detalhes": {
+        "registros_inseridos": 1
+      }
+    },
+    "latencia_e2e": {
+      "sucesso": false,
+      "tempo": 36.66427302360535,
+      "detalhes": {
+        "latencia_media_ms": 5740.5,
+        "latencia_max_ms": 5917.8,
+        "amostras": 5
+      }
+    }
+  }
+}

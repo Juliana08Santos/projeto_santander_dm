@@ -1,198 +1,342 @@
 """
-Aqui a gente protege dados sensíveis! 🔒
+Data Masking and Anonymization Module
+=====================================
+LGPD Compliance for Academia Santander Challenge
 
-Sabe quando você precisa trabalhar com CPF, email e telefone mas não pode deixar essas 
-informações expostas? Então, esse módulo resolve isso de 3 jeitos:
+Features:
+- CPF masking (123.456.789-01 → 123.***.***-01)
+- Investor ID partial masking
+- Price bucketing (anonymization)
+- Volume categorization
+- Irreversible hashing (SHA-256 with salt)
 
-1. Hash (SHA-256): Transforma CPF em código maluco que ninguém descobre o original
-2. Redação: Esconde parte do email/telefone (tipo j***@e***.com)  
-3. Tokenização: Troca nome real por um código (Cliente_00123)
-
-Tudo seguindo a LGPD direitinho, sem dor de cabeça!
+Usage:
+    from data_masking import DataMasker
+    
+    masker = DataMasker(salt="your-secret-salt")
+    masked_data = masker.apply_masking(original_data)
 """
 
 import hashlib
 import re
-import pandas as pd
-from typing import Optional
+from typing import Dict, Any, Optional
 
 
-class DataMasking:
+class DataMasker:
     """
-    O guardião dos seus dados sensíveis! 
+    LGPD-compliant data masking for sensitive financial information
+    """
     
-    Usa várias técnicas para proteger informações pessoais sem perder a possibilidade
-    de fazer análises. É tipo ter um segurança na porta, mas que deixa passar o que importa.
-    """
+    def __init__(self, salt: Optional[str] = None):
+        """
+        Initialize DataMasker with optional salt for hashing
+        
+        Args:
+            salt: Secret salt for irreversible hashing (recommended: 32+ chars)
+        """
+        self.salt = salt or "default-salt-change-in-production"
+        
+    def mask_cpf(self, cpf: str) -> str:
+        """
+        Mask CPF (Brazilian ID) - keeps first 3 and last 2 digits
+        
+        Examples:
+            "123.456.789-01" → "123.***.***-01"
+            "12345678901" → "123***901"
+        
+        Args:
+            cpf: CPF string (with or without formatting)
+            
+        Returns:
+            Masked CPF string
+        """
+        if not cpf:
+            return ""
+        
+        # Remove formatting
+        cpf_clean = re.sub(r'\D', '', cpf)
+        
+        if len(cpf_clean) != 11:
+            return "INVALID_CPF"
+        
+        # Mask middle digits
+        if '.' in cpf:
+            # Formatted: 123.456.789-01
+            return f"{cpf[:3]}.***.**{cpf[-3:]}"
+        else:
+            # Unformatted: 12345678901
+            return f"{cpf_clean[:3]}***{cpf_clean[-2:]}"
+    
+    def mask_email(self, email: str) -> str:
+        """
+        Mask email address - keeps first char and domain
+        
+        Example:
+            "user@example.com" → "u***@example.com"
+        
+        Args:
+            email: Email address
+            
+        Returns:
+            Masked email string
+        """
+        if not email or '@' not in email:
+            return "***@***.***"
+        
+        local, domain = email.split('@', 1)
+        
+        if len(local) <= 1:
+            masked_local = '*'
+        else:
+            masked_local = f"{local[0]}***"
+        
+        return f"{masked_local}@{domain}"
+    
+    def hash_sensitive(self, value: str) -> str:
+        """
+        Irreversible hash for highly sensitive data (LGPD Art. 18)
+        
+        Uses SHA-256 with salt - cannot be reversed
+        
+        Args:
+            value: Sensitive string to hash
+            
+        Returns:
+            64-character hexadecimal hash
+        """
+        if not value:
+            return ""
+        
+        combined = f"{value}{self.salt}"
+        return hashlib.sha256(combined.encode('utf-8')).hexdigest()
+    
+    def mask_investor_id(self, investor_id: str) -> str:
+        """
+        Mask investor ID - keeps first 3 and last 3 chars
+        
+        Example:
+            "INV123456789" → "INV***789"
+        
+        Args:
+            investor_id: Investor ID string
+            
+        Returns:
+            Masked investor ID
+        """
+        if not investor_id or len(investor_id) < 6:
+            return "***"
+        
+        return f"{investor_id[:3]}***{investor_id[-3:]}"
+    
+    def anonymize_price(self, price: float, bucket_size: float = 5.0) -> str:
+        """
+        Price bucketing for anonymization (k-anonymity)
+        
+        Examples:
+            42.73 with bucket_size=5 → "40.00-45.00"
+            127.85 with bucket_size=5 → "125.00-130.00"
+        
+        Args:
+            price: Original price
+            bucket_size: Size of price buckets (default: 5.0)
+            
+        Returns:
+            Price range string (e.g. "40.00-45.00")
+        """
+        if price is None:
+            return "N/A"
+        if price < 0:
+            return "INVALID"
+        
+        lower = int(price // bucket_size) * bucket_size
+        upper = lower + bucket_size
+        
+        return f"{lower:.2f}-{upper:.2f}"
+    
+    def mask_volume(self, volume: int) -> str:
+        """
+        Volume categorization for anonymization
+        
+        Categories:
+        - low: < 1000
+        - medium: 1000 - 10000
+        - high: 10000 - 100000
+        - very_high: > 100000
+        
+        Args:
+            volume: Trading volume
+            
+        Returns:
+            Volume category string (lowercase)
+        """
+        if volume is None:
+            return "unknown"
+        if volume < 0:
+            return "invalid"
+        
+        if volume < 1000:
+            return "low"
+        elif volume < 10000:
+            return "medium"
+        elif volume < 100000:
+            return "high"
+        else:
+            return "very_high"
+    
+    def apply_masking(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Apply masking to a complete data dictionary
+        
+        Args:
+            data: Dictionary with sensitive fields
+            
+        Returns:
+            Dictionary with masked fields
+        """
+        masked = data.copy()
+        
+        # Mask CPF inline
+        if 'cpf' in masked:
+            masked['cpf'] = self.mask_cpf(masked['cpf'])
+        
+        # Mask investor_id inline
+        if 'investor_id' in masked:
+            masked['investor_id'] = self.mask_investor_id(masked['investor_id'])
+        
+        # Mask email inline
+        if 'email' in masked:
+            masked['email'] = self.mask_email(masked['email'])
+        
+        # Anonymize price (create new column)
+        if 'price' in masked:
+            masked['price_anonymized'] = self.anonymize_price(masked['price'])
+        
+        # Categorize volume (create new column)
+        if 'volume' in masked:
+            masked['volume_category'] = self.mask_volume(masked['volume'])
+        
+        # Hash any sensitive account fields
+        for key in list(masked.keys()):
+            if 'sensitive' in key.lower() or 'account' in key.lower():
+                if key in masked:
+                    masked[key] = self.hash_sensitive(str(masked[key]))
+        
+        return masked
+    
+    def mask_dataframe(self, df, columns_to_mask: Optional[Dict[str, str]] = None):
+        """
+        Apply masking to DataFrame columns
+        
+        Args:
+            df: Pandas or Spark DataFrame
+            columns_to_mask: Dict mapping {column_name: column_type}
+                           Types: 'cpf', 'investor_id', 'email', 'price', 'volume'
+            
+        Returns:
+            Masked DataFrame with new columns for anonymized data
+        """
+        df_masked = df.copy() if hasattr(df, 'copy') else df
+        
+        if not columns_to_mask:
+            return df_masked
+        
+        for col_name, col_type in columns_to_mask.items():
+            if col_name not in df.columns:
+                continue
+            
+            if hasattr(df_masked, 'withColumn'):  # Spark DataFrame
+                from pyspark.sql.functions import udf
+                from pyspark.sql.types import StringType
+                
+                if col_type == 'cpf':
+                    mask_udf = udf(self.mask_cpf, StringType())
+                    df_masked = df_masked.withColumn(col_name, mask_udf(col_name))
+                elif col_type == 'investor_id':
+                    mask_udf = udf(self.mask_investor_id, StringType())
+                    df_masked = df_masked.withColumn(col_name, mask_udf(col_name))
+                elif col_type == 'email':
+                    mask_udf = udf(self.mask_email, StringType())
+                    df_masked = df_masked.withColumn(col_name, mask_udf(col_name))
+                elif col_type == 'price':
+                    mask_udf = udf(lambda x: self.anonymize_price(x), StringType())
+                    df_masked = df_masked.withColumn(f'{col_name}_anonymized', mask_udf(col_name))
+                elif col_type == 'volume':
+                    mask_udf = udf(lambda x: self.mask_volume(x), StringType())
+                    df_masked = df_masked.withColumn(f'{col_name}_category', mask_udf(col_name))
+            else:  # Pandas DataFrame
+                if col_type == 'cpf':
+                    df_masked[col_name] = df_masked[col_name].apply(self.mask_cpf)
+                elif col_type == 'investor_id':
+                    df_masked[col_name] = df_masked[col_name].apply(self.mask_investor_id)
+                elif col_type == 'email':
+                    df_masked[col_name] = df_masked[col_name].apply(self.mask_email)
+                elif col_type == 'price':
+                    df_masked[f'{col_name}_anonymized'] = df_masked[col_name].apply(self.anonymize_price)
+                elif col_type == 'volume':
+                    df_masked[f'{col_name}_category'] = df_masked[col_name].apply(self.mask_volume)
+        
+        return df_masked
+
+
+# Backwards compatibility
+class DataMasking(DataMasker):
+    """Alias for backwards compatibility"""
     
     @staticmethod
     def hash_cpf(cpf: str) -> Optional[str]:
-        """
-        Transforma CPF em um código irreversível (ninguém consegue descobrir o original!).
-        
-        Por que fazer isso?
-        - LGPD exige proteger CPF
-        - Mas a gente ainda precisa fazer análises
-        - Hash resolve: mesmo CPF sempre vira o mesmo código
-        - Dá pra agrupar e contar, mas sem expor dados reais
-        
-        Exemplo:
-            "123.456.789-00" vira "a3f5b9c2d8e1f4a7..." (64 caracteres)
-        """
-        if pd.isna(cpf) or not cpf:
+        """Legacy method - use DataMasker.hash_sensitive() instead"""
+        if not cpf:
             return None
-        
-        # Remover formatação
-        cpf_clean = re.sub(r'[^\d]', '', str(cpf))
-        
-        # Hash SHA-256
-        hash_obj = hashlib.sha256(cpf_clean.encode('utf-8'))
-        return hash_obj.hexdigest()
-    
-    @staticmethod
-    def redact_email(email: str) -> Optional[str]:
-        """
-        Redação parcial de email (mantém formato visível).
-        
-        Args:
-            email: Email completo
-        
-        Returns:
-            Email com redação parcial
-        
-        Example:
-            "joao.silva@email.com" -> "j***@e****l.com"
-        """
-        if pd.isna(email) or not email:
-            return None
-        
-        try:
-            email_str = str(email)
-            local, domain = email_str.split('@')
-            
-            # Ofuscar local (mantém 1 char)
-            if len(local) > 1:
-                masked_local = local[0] + '*' * (len(local) - 1)
-            else:
-                masked_local = local
-            
-            # Ofuscar domain (mantém primeiro e último char)
-            domain_parts = domain.split('.')
-            if len(domain_parts[0]) > 2:
-                masked_domain_name = domain_parts[0][0] + '*' * (len(domain_parts[0]) - 2) + domain_parts[0][-1]
-            else:
-                masked_domain_name = domain_parts[0]
-            
-            masked_domain = masked_domain_name + '.' + domain_parts[-1]
-            
-            return f"{masked_local}@{masked_domain}"
-        except:
-            return "***@***.**"
-    
-    @staticmethod
-    def redact_phone(phone: str) -> Optional[str]:
-        """
-        Redação parcial de telefone (mantém DDD e últimos 4 dígitos).
-        
-        Args:
-            phone: Telefone no formato "(XX)XXXXX-XXXX"
-        
-        Returns:
-            Telefone com redação parcial
-        
-        Example:
-            "(11)98765-4321" -> "(11)****-4321"
-        """
-        if pd.isna(phone) or not phone:
-            return None
-        
-        phone_str = str(phone)
-        
-        # Extrair apenas números
-        digits = re.sub(r'[^\d]', '', phone_str)
-        
-        if len(digits) >= 10:
-            # DDD (2 dígitos) + **** + últimos 4
-            ddd = digits[:2]
-            last_four = digits[-4:]
-            return f"({ddd})****-{last_four}"
-        else:
-            return "(**)**-****"
-    
-    @staticmethod
-    def tokenize_name(name: str, token_map: dict = None) -> Optional[str]:
-        """
-        Tokenização de nome (reversível com mapa de tokens).
-        
-        Args:
-            name: Nome completo
-            token_map: Dicionário para armazenar tokens (passa por referência)
-        
-        Returns:
-            Token anônimo
-        
-        Example:
-            "João Silva Santos" -> "CLIENTE_001"
-        """
-        if pd.isna(name) or not name:
-            return None
-        
-        # Se token_map não fornecido, usar hash (irreversível)
-        if token_map is None:
-            hash_obj = hashlib.md5(str(name).encode('utf-8'))
-            return f"CLIENTE_{hash_obj.hexdigest()[:8].upper()}"
-        
-        # Token reversível (armazenar no mapa)
-        if name not in token_map:
-            token_id = len(token_map) + 1
-            token = f"CLIENTE_{token_id:03d}"
-            token_map[name] = token
-        
-        return token_map[name]
-    
-    @classmethod
-    def mask_dataframe(cls, df: pd.DataFrame, column_config: dict) -> pd.DataFrame:
-        """
-        Aplica mascaramento em múltiplas colunas de um DataFrame.
-        
-        Args:
-            df: DataFrame com dados sensíveis
-            column_config: Dicionário com configuração {col_name: mask_type}
-                          mask_type pode ser: 'hash_cpf', 'redact_email', 'redact_phone', 'tokenize_name'
-        
-        Returns:
-            DataFrame com dados mascarados
-        
-        Example:
-            config = {
-                'cpf': 'hash_cpf',
-                'email': 'redact_email',
-                'telefone': 'redact_phone',
-                'nome': 'tokenize_name'
-            }
-            df_masked = DataMasking.mask_dataframe(df, config)
-        """
-        df_masked = df.copy()
-        token_map = {}
-        
-        for col_name, mask_type in column_config.items():
-            if col_name not in df_masked.columns:
-                continue
-            
-            if mask_type == 'hash_cpf':
-                df_masked[f'{col_name}_masked'] = df_masked[col_name].apply(cls.hash_cpf)
-            elif mask_type == 'redact_email':
-                df_masked[f'{col_name}_masked'] = df_masked[col_name].apply(cls.redact_email)
-            elif mask_type == 'redact_phone':
-                df_masked[f'{col_name}_masked'] = df_masked[col_name].apply(cls.redact_phone)
-            elif mask_type == 'tokenize_name':
-                df_masked[f'{col_name}_token'] = df_masked[col_name].apply(
-                    lambda x: cls.tokenize_name(x, token_map)
-                )
-            
-            # Remover coluna original
-            df_masked = df_masked.drop(columns=[col_name])
-        
-        return df_masked, token_map
+        masker = DataMasker()
+        return masker.hash_sensitive(cpf)
 
-# Data masking adicionado
+
+class DataAnonymizer:
+    """
+    Data anonymization techniques for LGPD compliance
+    
+    Provides k-anonymity and differential privacy methods
+    """
+    
+    @staticmethod
+    def k_anonymity(df, quasi_identifiers: list, k: int = 5):
+        """
+        Ensure k-anonymity by grouping records
+        
+        Args:
+            df: Pandas DataFrame
+            quasi_identifiers: List of column names to generalize
+            k: Minimum group size (default: 5)
+            
+        Returns:
+            DataFrame with k-anonymity applied
+        """
+        # Group by quasi-identifiers and filter groups with size >= k
+        grouped = df.groupby(quasi_identifiers).filter(lambda x: len(x) >= k)
+        return grouped
+    
+    @staticmethod
+    def add_noise(df, columns: list, noise_percentage: float = 0.05):
+        """
+        Add random noise for differential privacy
+        
+        Args:
+            df: Pandas DataFrame
+            columns: List of column names to add noise to
+            noise_percentage: Percentage of noise to add (default: 0.05 = 5%)
+            
+        Returns:
+            DataFrame with noise added to specified columns
+        """
+        import numpy as np
+        
+        df_noisy = df.copy()
+        
+        for col in columns:
+            if col in df_noisy.columns:
+                # Add Gaussian noise proportional to value
+                noise = df_noisy[col] * np.random.normal(0, noise_percentage, len(df_noisy))
+                df_noisy[col] = df_noisy[col] + noise
+        
+        return df_noisy
+

@@ -1,0 +1,325 @@
+{
+  "dashboards": [
+    {
+      "dashboard": {
+        "id": null,
+        "uid": "kafka-health",
+        "title": "Kafka Health Monitor",
+        "tags": ["kafka", "streaming"],
+        "timezone": "browser",
+        "schemaVersion": 16,
+        "version": 0,
+        "panels": [
+          {
+            "id": 1,
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+            "type": "graph",
+            "title": "Kafka Messages Rate",
+            "targets": [
+              {
+                "expr": "rate(kafka_server_brokertopicmetrics_messagesin_total[5m])",
+                "legendFormat": "{{topic}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 2,
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+            "type": "graph",
+            "title": "Consumer Lag",
+            "targets": [
+              {
+                "expr": "kafka_consumergroup_lag",
+                "legendFormat": "{{consumergroup}} - {{topic}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 3,
+            "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+            "type": "graph",
+            "title": "Throughput (bytes/sec)",
+            "targets": [
+              {
+                "expr": "rate(kafka_server_brokertopicmetrics_bytesin_total[5m])",
+                "legendFormat": "In: {{topic}}"
+              },
+              {
+                "expr": "rate(kafka_server_brokertopicmetrics_bytesout_total[5m])",
+                "legendFormat": "Out: {{topic}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 4,
+            "gridPos": {"h": 6, "w": 8, "x": 0, "y": 16},
+            "type": "stat",
+            "title": "Total Messages",
+            "targets": [
+              {
+                "expr": "kafka_server_brokertopicmetrics_messagesin_total"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 5,
+            "gridPos": {"h": 6, "w": 8, "x": 8, "y": 16},
+            "type": "stat",
+            "title": "Active Partitions",
+            "targets": [
+              {
+                "expr": "count(kafka_log_log_size)"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 6,
+            "gridPos": {"h": 6, "w": 8, "x": 16, "y": 16},
+            "type": "stat",
+            "title": "Broker Health",
+            "targets": [
+              {
+                "expr": "kafka_server_kafkaserver_brokerstate"
+              }
+            ],
+            "datasource": "Prometheus"
+          }
+        ]
+      }
+    },
+    {
+      "dashboard": {
+        "id": null,
+        "uid": "pipeline-quality",
+        "title": "Data Pipeline Quality",
+        "tags": ["quality", "pipeline"],
+        "timezone": "browser",
+        "schemaVersion": 16,
+        "version": 0,
+        "panels": [
+          {
+            "id": 1,
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+            "type": "graph",
+            "title": "Data Quality Score (%)",
+            "targets": [
+              {
+                "expr": "data_quality_valid_records / data_quality_total_records * 100",
+                "legendFormat": "{{layer}}"
+              }
+            ],
+            "yaxes": [
+              {
+                "min": 0,
+                "max": 100,
+                "format": "percent"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 2,
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+            "type": "graph",
+            "title": "Records Processed (Bronze -> Silver -> Gold)",
+            "targets": [
+              {
+                "expr": "rate(pipeline_records_processed_total{layer='bronze'}[5m])",
+                "legendFormat": "Bronze"
+              },
+              {
+                "expr": "rate(pipeline_records_processed_total{layer='silver'}[5m])",
+                "legendFormat": "Silver"
+              },
+              {
+                "expr": "rate(pipeline_records_processed_total{layer='gold'}[5m])",
+                "legendFormat": "Gold"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 3,
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+            "type": "graph",
+            "title": "Pipeline Errors",
+            "targets": [
+              {
+                "expr": "rate(pipeline_errors_total[5m])",
+                "legendFormat": "{{error_type}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 4,
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+            "type": "graph",
+            "title": "Processing Latency (ms)",
+            "targets": [
+              {
+                "expr": "histogram_quantile(0.95, rate(pipeline_processing_duration_seconds_bucket[5m])) * 1000",
+                "legendFormat": "p95 - {{layer}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 5,
+            "gridPos": {"h": 6, "w": 6, "x": 0, "y": 16},
+            "type": "stat",
+            "title": "Valid Records (24h)",
+            "targets": [
+              {
+                "expr": "sum(increase(data_quality_valid_records[24h]))"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 6,
+            "gridPos": {"h": 6, "w": 6, "x": 6, "y": 16},
+            "type": "stat",
+            "title": "Invalid Records (24h)",
+            "targets": [
+              {
+                "expr": "sum(increase(data_quality_invalid_records[24h]))"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 7,
+            "gridPos": {"h": 6, "w": 6, "x": 12, "y": 16},
+            "type": "stat",
+            "title": "Null Values Detected",
+            "targets": [
+              {
+                "expr": "sum(data_quality_null_values)"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 8,
+            "gridPos": {"h": 6, "w": 6, "x": 18, "y": 16},
+            "type": "stat",
+            "title": "Duplicates Removed",
+            "targets": [
+              {
+                "expr": "sum(increase(data_quality_duplicates[24h]))"
+              }
+            ],
+            "datasource": "Prometheus"
+          }
+        ]
+      }
+    },
+    {
+      "dashboard": {
+        "id": null,
+        "uid": "business-metrics",
+        "title": "Business Metrics - Stock Market",
+        "tags": ["business", "stocks"],
+        "timezone": "browser",
+        "schemaVersion": 16,
+        "version": 0,
+        "panels": [
+          {
+            "id": 1,
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+            "type": "graph",
+            "title": "Stock Prices (All Tickers)",
+            "targets": [
+              {
+                "expr": "stock_price",
+                "legendFormat": "{{ticker}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 2,
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+            "type": "graph",
+            "title": "Stock Volatility",
+            "targets": [
+              {
+                "expr": "stock_volatility_coefficient",
+                "legendFormat": "{{ticker}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 3,
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+            "type": "graph",
+            "title": "Trading Volume",
+            "targets": [
+              {
+                "expr": "stock_volume",
+                "legendFormat": "{{ticker}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 4,
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+            "type": "graph",
+            "title": "Price Change (24h %)",
+            "targets": [
+              {
+                "expr": "(stock_price - stock_price offset 24h) / stock_price offset 24h * 100",
+                "legendFormat": "{{ticker}}"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 5,
+            "gridPos": {"h": 6, "w": 8, "x": 0, "y": 16},
+            "type": "stat",
+            "title": "Most Volatile (24h)",
+            "targets": [
+              {
+                "expr": "topk(1, stock_volatility_coefficient)"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 6,
+            "gridPos": {"h": 6, "w": 8, "x": 8, "y": 16},
+            "type": "stat",
+            "title": "Highest Volume (24h)",
+            "targets": [
+              {
+                "expr": "topk(1, sum_over_time(stock_volume[24h]))"
+              }
+            ],
+            "datasource": "Prometheus"
+          },
+          {
+            "id": 7,
+            "gridPos": {"h": 6, "w": 8, "x": 16, "y": 16},
+            "type": "stat",
+            "title": "Tickers Monitored",
+            "targets": [
+              {
+                "expr": "count(stock_price)"
+              }
+            ],
+            "datasource": "Prometheus"
+          }
+        ]
+      }
+    }
+  ]
+}

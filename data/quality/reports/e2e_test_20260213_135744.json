@@ -1,0 +1,26 @@
+{
+  "status": "erro",
+  "resultados": {
+    "producao_kafka": {
+      "sucesso": true,
+      "tempo": 10.351080894470215,
+      "detalhes": {
+        "mensagens_enviadas": 10
+      }
+    },
+    "consumo_kafka": {
+      "sucesso": true,
+      "tempo": 11.459331512451172,
+      "detalhes": {
+        "mensagens_consumidas": 5
+      }
+    },
+    "persistencia_postgres": {
+      "sucesso": false,
+      "tempo": 12.768097162246704,
+      "detalhes": {
+        "erro": "relation \"stock_prices_gold\" does not exist\nLINE 1: DELETE FROM stock_prices_gold WHERE ticker = 'TESTE_E2E'\n                    ^\n"
+      }
+    }
+  }
+}

@@ -1,0 +1,188 @@
+# Alertmanager Configuration
+# Configure email alerts for Prometheus monitoring
+
+global:
+  # SMTP Configuration
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'santander-alerts@gmail.com'
+  smtp_auth_username: 'santander-alerts@gmail.com'
+  smtp_auth_password: '${SMTP_PASSWORD}'  # Set via environment variable
+  smtp_require_tls: true
+
+# Template files
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Route tree for notifications
+route:
+  # Default receiver for all alerts
+  receiver: 'default-email'
+  
+  # Group alerts by these labels
+  group_by: ['alertname', 'severity', 'environment']
+  
+  # Wait time before first notification
+  group_wait: 10s
+  
+  # Wait time before sending notification about new alerts in group
+  group_interval: 10s
+  
+  # Wait time before resending notification
+  repeat_interval: 4h
+  
+  # Child routes
+  routes:
+    # Critical alerts - immediate notification
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 0s
+      repeat_interval: 1h
+    
+    # Warning alerts - grouped notification
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+      group_wait: 30s
+      repeat_interval: 6h
+    
+    # Kafka-specific alerts
+    - match:
+        component: kafka
+      receiver: 'kafka-team'
+    
+    # Database alerts
+    - match:
+        component: database
+      receiver: 'database-team'
+
+# Notification receivers
+receivers:
+  # Default receiver
+  - name: 'default-email'
+    email_configs:
+      - to: 'data-team@santander.com.br'
+        headers:
+          Subject: '[Santander Pipeline] {{ .GroupLabels.alertname }}'
+        html: |
+          <h2>Alert: {{ .GroupLabels.alertname }}</h2>
+          <p><strong>Severity:</strong> {{ .GroupLabels.severity }}</p>
+          <p><strong>Summary:</strong> {{ range .Alerts }}{{ .Annotations.summary }}{{ end }}</p>
+          <p><strong>Description:</strong> {{ range .Alerts }}{{ .Annotations.description }}{{ end }}</p>
+          <p><strong>Time:</strong> {{ range .Alerts }}{{ .StartsAt }}{{ end }}</p>
+          <p><a href="{{ .GeneratorURL }}">View in Prometheus</a></p>
+  
+  # Critical alerts receiver
+  - name: 'critical-alerts'
+    email_configs:
+      - to: 'data-team@santander.com.br, oncall@santander.com.br'
+        headers:
+          Subject: '[ALERTA] [CRITICAL] {{ .GroupLabels.alertname }}'
+          Priority: '1'  # High priority
+        html: |
+          <html>
+          <body style="font-family: Arial, sans-serif;">
+            <div style="background-color: #d32f2f; color: white; padding: 20px;">
+              <h1>[ALERTA] CRITICAL ALERT</h1>
+              <h2>{{ .GroupLabels.alertname }}</h2>
+            </div>
+            <div style="padding: 20px;">
+              <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Severity:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ .GroupLabels.severity }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Component:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ .GroupLabels.component }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Summary:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Description:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ range .Alerts }}{{ .Annotations.description }}{{ end }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Value:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ range .Alerts }}{{ .Annotations.value }}{{ end }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Threshold:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ range .Alerts }}{{ .Annotations.threshold }}{{ end }}</td>
+                </tr>
+                <tr>
+                  <td style="font-weight: bold; padding: 10px; border: 1px solid #ddd;">Started At:</td>
+                  <td style="padding: 10px; border: 1px solid #ddd;">{{ range .Alerts }}{{ .StartsAt }}{{ end }}</td>
+                </tr>
+              </table>
+              <div style="margin-top: 20px;">
+                <a href="{{ .GeneratorURL }}" style="background-color: #1976d2; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
+                  View in Prometheus →
+                </a>
+              </div>
+              <div style="margin-top: 20px; padding: 15px; background-color: #fff3cd; border-left: 4px solid #ffc107;">
+                <strong>Action Required:</strong> Immediate investigation required. Check Grafana dashboards and system logs.
+              </div>
+            </div>
+          </body>
+          </html>
+    
+    # Slack webhook (optional)
+    # slack_configs:
+    #   - api_url: '${SLACK_WEBHOOK_URL}'
+    #     channel: '#critical-alerts'
+    #     title: '[ALERTA] CRITICAL: {{ .GroupLabels.alertname }}'
+    #     text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ end }}'
+  
+  # Warning alerts receiver
+  - name: 'warning-alerts'
+    email_configs:
+      - to: 'data-team@santander.com.br'
+        headers:
+          Subject: '[AVISO] [WARNING] {{ .GroupLabels.alertname }}'
+        html: |
+          <html>
+          <body style="font-family: Arial, sans-serif;">
+            <div style="background-color: #ff9800; color: white; padding: 20px;">
+              <h1>[AVISO] WARNING ALERT</h1>
+              <h2>{{ .GroupLabels.alertname }}</h2>
+            </div>
+            <div style="padding: 20px;">
+              <p><strong>Summary:</strong> {{ range .Alerts }}{{ .Annotations.summary }}{{ end }}</p>
+              <p><strong>Description:</strong> {{ range .Alerts }}{{ .Annotations.description }}{{ end }}</p>
+              <p><strong>Time:</strong> {{ range .Alerts }}{{ .StartsAt }}{{ end }}</p>
+              <p><a href="{{ .GeneratorURL }}">View in Prometheus</a></p>
+            </div>
+          </body>
+          </html>
+  
+  # Kafka team receiver
+  - name: 'kafka-team'
+    email_configs:
+      - to: 'kafka-team@santander.com.br'
+        headers:
+          Subject: '[Kafka] {{ .GroupLabels.alertname }}'
+  
+  # Database team receiver
+  - name: 'database-team'
+    email_configs:
+      - to: 'database-team@santander.com.br'
+        headers:
+          Subject: '[Database] {{ .GroupLabels.alertname }}'
+
+# Inhibition rules (suppress notifications)
+inhibit_rules:
+  # Suppress warning if critical is firing
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'instance']
+  
+  # Suppress consumer lag warning if Kafka is down
+  - source_match:
+      alertname: 'KafkaDown'
+    target_match:
+      alertname: 'HighConsumerLag'

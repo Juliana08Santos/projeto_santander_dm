@@ -1,0 +1,279 @@
+# ============================================================================
+# Docker Swarm Stack - Escalabilidade Horizontal
+# ============================================================================
+#
+# Este arquivo define a arquitetura do sistema em modo Swarm (cluster).
+#
+# Features:
+# - Load balancing automático entre replicas
+# - Auto-restart em caso de crash
+# - Rolling updates sem downtime
+# - Resource limits (CPU/RAM)
+#
+# Para deploy:
+#   docker swarm init
+#   docker stack deploy -c swarm-stack.yml santander
+#
+# Autor: Equipe Santander Data Engineering
+# Data: 2026-02-13
+# ============================================================================
+
+version: '3.8'
+
+services:
+  # ==========================================================================
+  # HAProxy - Load Balancer
+  # ==========================================================================
+  haproxy:
+    image: haproxy:2.8-alpine
+    ports:
+      - "80:80"
+      - "8404:8404"  # Stats dashboard
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ==========================================================================
+  # Pipeline Workers - Escaláveis horizontalmente
+  # ==========================================================================
+  pipeline-worker:
+    image: santander/pipeline-worker:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=santander_dm
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:-minioadmin}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - WORKER_ID={{ .Task.Slot }}  # ID único por replica
+    deploy:
+      replicas: 3  # Iniciar com 3 workers
+      resources:
+        limits:
+          cpus: '0.50'  # Máximo 50% de 1 CPU core
+          memory: 512M  # Máximo 512MB RAM
+        reservations:
+          cpus: '0.25'  # Mínimo 25% de 1 CPU core
+          memory: 256M  # Mínimo 256MB RAM
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        parallelism: 1  # Atualizar 1 worker por vez
+        delay: 10s  # Aguardar 10s entre workers
+        failure_action: rollback  # Rollback automático se falhar
+        monitor: 60s
+        max_failure_ratio: 0.3
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+      placement:
+        preferences:
+          - spread: node.labels.availability_zone  # Distribuir entre zonas
+    networks:
+      - app-network
+    depends_on:
+      - kafka
+      - postgres
+      - redis
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ==========================================================================
+  # Kafka - Message Broker
+  # ==========================================================================
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168  # 7 dias
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 1G
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  # ==========================================================================
+  # Zookeeper - Kafka Coordinator
+  # ==========================================================================
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+
+  # ==========================================================================
+  # PostgreSQL - Database
+  # ==========================================================================
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: santander_dm
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 1G
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager  # Sempre no manager para consistência
+    networks:
+      - app-network
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  # ==========================================================================
+  # Redis - Cache
+  # ==========================================================================
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - redis-data:/data
+
+  # ==========================================================================
+  # MinIO - Object Storage (S3-compatible)
+  # ==========================================================================
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - minio-data:/data
+
+  # ==========================================================================
+  # Prometheus - Metrics Collector
+  # ==========================================================================
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  # ==========================================================================
+  # Grafana - Dashboards
+  # ==========================================================================
+  grafana:
+    image: grafana/grafana:10.2.2
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
+      restart_policy:
+        condition: on-failure
+    networks:
+      - app-network
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+# ============================================================================
+# Networks
+# ============================================================================
+networks:
+  app-network:
+    driver: overlay
+    attachable: true
+
+# ============================================================================
+# Volumes (persistência de dados)
+# ============================================================================
+volumes:
+  kafka-data:
+  zookeeper-data:
+  postgres-data:
+  redis-data:
+  minio-data:
+  prometheus-data:
+  grafana-data:

@@ -59,11 +59,11 @@ Write-Host "Passou: $testPassCount testes" -ForegroundColor Green
 Write-Host "Falhou: $testFailCount testes" -ForegroundColor $(if ($testFailCount -gt 0) { "Red" } else { "Green" })
 
 if ($testFailCount -eq 0) {
-    Write-Host "`n✅ SUCESSO!" -ForegroundColor Green
+    Write-Host "`n[OK] SUCESSO!" -ForegroundColor Green
     $latest = Get-ChildItem "data/quality/reports" -Filter "*.html" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($latest) {
-        Write-Host "📄 Relatorio: $($latest.FullName)" -ForegroundColor White
+        Write-Host " Relatorio: $($latest.FullName)" -ForegroundColor White
     }
 } else {
-    Write-Host "`n❌ ALGUNS TESTES FALHARAM" -ForegroundColor Red
+    Write-Host "`n[ERRO] ALGUNS TESTES FALHARAM" -ForegroundColor Red
 }

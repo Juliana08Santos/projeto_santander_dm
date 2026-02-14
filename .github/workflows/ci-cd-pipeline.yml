@@ -1,0 +1,244 @@
+name: Pipeline CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  PYTHON_VERSION: '3.11'
+  AWS_REGION: sa-east-1
+
+jobs:
+  # Job 1: Testes e Qualidade
+  tests:
+    name: Testes Automatizados
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: santander_stocks
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      
+      kafka:
+        image: confluentinc/cp-kafka:7.5.0
+        env:
+          KAFKA_BROKER_ID: 1
+          KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+        ports:
+          - 9092:9092
+    
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v3
+    
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+    
+    - name: Cache dependências
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+    
+    - name: Instalar dependências
+      run: |
+        pip install -r requirements.txt
+        pip install pytest pytest-cov
+    
+    - name: Criar banco de dados
+      run: python scripts/setup/criar_banco.py
+      env:
+        POSTGRES_HOST: localhost
+        POSTGRES_PORT: 5432
+        POSTGRES_USER: postgres
+        POSTGRES_PASSWORD: postgres
+    
+    - name: Rodar testes unitários
+      run: pytest tests/ --cov=src --cov-report=xml --cov-report=html
+    
+    - name: Upload cobertura
+      uses: codecov/codecov-action@v3
+      with:
+        files: ./coverage.xml
+    
+    - name: Validar qualidade código
+      run: |
+        pip install black flake8
+        black --check src/
+        flake8 src/ --max-line-length=100
+
+  # Job 2: Build Docker Images
+  build:
+    name: Build Docker
+    runs-on: ubuntu-latest
+    needs: tests
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+    
+    - name: Login Docker Hub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    
+    - name: Build e Push Producer
+      uses: docker/build-push-action@v4
+      with:
+        context: .
+        file: ./docker/Dockerfile.producer
+        push: ${{ github.ref == 'refs/heads/main' }}
+        tags: |
+          ${{ secrets.DOCKER_USERNAME }}/santander-producer:latest
+          ${{ secrets.DOCKER_USERNAME }}/santander-producer:${{ github.sha }}
+    
+    - name: Build e Push Consumer
+      uses: docker/build-push-action@v4
+      with:
+        context: .
+        file: ./docker/Dockerfile.consumer
+        push: ${{ github.ref == 'refs/heads/main' }}
+        tags: |
+          ${{ secrets.DOCKER_USERNAME }}/santander-consumer:latest
+          ${{ secrets.DOCKER_USERNAME }}/santander-consumer:${{ github.sha }}
+
+  # Job 3: Deploy Staging
+  deploy-staging:
+    name: Deploy Staging
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop'
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Deploy ECS Staging
+      run: |
+        aws ecs update-service \
+          --cluster santander-staging \
+          --service producer-service \
+          --force-new-deployment
+        
+        aws ecs update-service \
+          --cluster santander-staging \
+          --service consumer-service \
+          --force-new-deployment
+    
+    - name: Verificar deploy
+      run: |
+        sleep 60
+        aws ecs describe-services \
+          --cluster santander-staging \
+          --services producer-service consumer-service
+
+  # Job 4: Deploy Production
+  deploy-production:
+    name: Deploy Produção
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://grafana.santander.prod
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Deploy ECS Production
+      run: |
+        aws ecs update-service \
+          --cluster santander-production \
+          --service producer-service \
+          --force-new-deployment
+        
+        aws ecs update-service \
+          --cluster santander-production \
+          --service consumer-service \
+          --force-new-deployment
+    
+    - name: Healthcheck
+      run: |
+        sleep 90
+        # Verifica se services estão healthy
+        SERVICE_STATUS=$(aws ecs describe-services \
+          --cluster santander-production \
+          --services producer-service \
+          --query 'services[0].runningCount' \
+          --output text)
+        
+        if [ "$SERVICE_STATUS" -lt "2" ]; then
+          echo "Deploy falhou! Rollback automático..."
+          exit 1
+        fi
+    
+    - name: Slack Notification
+      if: always()
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        text: 'Deploy Production ${{ job.status }}'
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+
+  # Job 5: Testes E2E Production
+  e2e-tests:
+    name: Testes E2E Produção
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v3
+    
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+    
+    - name: Rodar testes E2E
+      run: |
+        pip install -r requirements.txt
+        python scripts/testing/teste_completo_e2e.py
+      env:
+        KAFKA_BOOTSTRAP_SERVERS: ${{ secrets.KAFKA_PROD_SERVERS }}
+        POSTGRES_HOST: ${{ secrets.POSTGRES_PROD_HOST }}
+        POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PROD_PASSWORD }}
+    
+    - name: Validar métricas Prometheus
+      run: |
+        # Verificar throughput mínimo
+        THROUGHPUT=$(curl -s "http://prometheus.santander.prod/api/v1/query?query=rate(messages_sent_total[5m])" | jq '.data.result[0].value[1]')
+        
+        if (( $(echo "$THROUGHPUT < 100" | bc -l) )); then
+          echo "Throughput muito baixo: $THROUGHPUT msgs/s"
+          exit 1
+        fi

@@ -1,0 +1,26 @@
+{
+  "status": "erro",
+  "resultados": {
+    "producao_kafka": {
+      "sucesso": true,
+      "tempo": 5.992827653884888,
+      "detalhes": {
+        "mensagens_enviadas": 10
+      }
+    },
+    "consumo_kafka": {
+      "sucesso": true,
+      "tempo": 7.077662706375122,
+      "detalhes": {
+        "mensagens_consumidas": 5
+      }
+    },
+    "persistencia_postgres": {
+      "sucesso": false,
+      "tempo": 8.258819341659546,
+      "detalhes": {
+        "erro": "connection to server at \"localhost\" (::1), port 5432 failed: FATAL:  password authentication failed for user \"admin\"\n"
+      }
+    }
+  }
+}

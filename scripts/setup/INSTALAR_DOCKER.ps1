@@ -8,7 +8,7 @@ Write-Host "╚═════════════════════�
 $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if (-not $isAdmin) {
-    Write-Host "⚠️  ATENCAO: Este script precisa ser executado como ADMINISTRADOR" -ForegroundColor Yellow
+    Write-Host "[AVISO]  ATENCAO: Este script precisa ser executado como ADMINISTRADOR" -ForegroundColor Yellow
     Write-Host "`nComo executar como administrador:" -ForegroundColor Cyan
     Write-Host "1. Fechar este terminal" -ForegroundColor White
     Write-Host "2. Clicar com botao direito no PowerShell" -ForegroundColor White
@@ -22,7 +22,7 @@ if (-not $isAdmin) {
     exit 1
 }
 
-Write-Host "✅ Executando como Administrador`n" -ForegroundColor Green
+Write-Host "[OK] Executando como Administrador`n" -ForegroundColor Green
 
 # URL do instalador Docker Desktop
 $dockerUrl = "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe"
@@ -36,7 +36,7 @@ try {
     # Download com barra de progresso
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -Uri $dockerUrl -OutFile $installerPath -UseBasicParsing
-    Write-Host "      ✅ Download concluido!`n" -ForegroundColor Green
+    Write-Host "      [OK] Download concluido!`n" -ForegroundColor Green
     
     Write-Host "[2/4] Iniciando instalacao..." -ForegroundColor Yellow
     Write-Host "      Isso pode levar 5-10 minutos`n" -ForegroundColor Gray
@@ -46,14 +46,14 @@ try {
     
     Write-Host "[3/4] Limpando arquivos temporarios..." -ForegroundColor Yellow
     Remove-Item -Path $installerPath -Force -ErrorAction SilentlyContinue
-    Write-Host "      ✅ Arquivos removidos`n" -ForegroundColor Green
+    Write-Host "      [OK] Arquivos removidos`n" -ForegroundColor Green
     
     Write-Host "[4/4] Instalacao concluida!" -ForegroundColor Green
     Write-Host "`n╔════════════════════════════════════════════════════════╗" -ForegroundColor Green
     Write-Host "║          DOCKER DESKTOP INSTALADO COM SUCESSO!        ║" -ForegroundColor Green
     Write-Host "╚════════════════════════════════════════════════════════╝`n" -ForegroundColor Green
     
-    Write-Host "⚠️  PROXIMOS PASSOS IMPORTANTES:`n" -ForegroundColor Yellow
+    Write-Host "[AVISO]  PROXIMOS PASSOS IMPORTANTES:`n" -ForegroundColor Yellow
     
     Write-Host "1. REINICIAR O WINDOWS (obrigatorio)" -ForegroundColor Red
     Write-Host "   O Docker precisa de componentes do sistema inicializados" -ForegroundColor Gray
@@ -72,16 +72,16 @@ try {
     $resposta = Read-Host
     
     if ($resposta -eq 'sim') {
-        Write-Host "`n🔄 Reiniciando em 10 segundos..." -ForegroundColor Cyan
+        Write-Host "`n Reiniciando em 10 segundos..." -ForegroundColor Cyan
         Write-Host "   (Pressione Ctrl+C para cancelar)`n" -ForegroundColor Gray
         Start-Sleep -Seconds 10
         Restart-Computer -Force
     } else {
-        Write-Host "`n✅ OK. Lembre-se de reiniciar antes de usar o Docker!`n" -ForegroundColor Yellow
+        Write-Host "`n[OK] OK. Lembre-se de reiniciar antes de usar o Docker!`n" -ForegroundColor Yellow
     }
     
 } catch {
-    Write-Host "`n❌ ERRO durante a instalacao:" -ForegroundColor Red
+    Write-Host "`n[ERRO] ERRO durante a instalacao:" -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     Write-Host "`nTENTE O METODO MANUAL:" -ForegroundColor Yellow
     Write-Host "1. Abrir: https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe" -ForegroundColor White

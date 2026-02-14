@@ -1,0 +1,33 @@
+{
+  "status": "erro",
+  "resultados": {
+    "producao_kafka": {
+      "sucesso": true,
+      "tempo": 5.341363191604614,
+      "detalhes": {
+        "mensagens_enviadas": 10
+      }
+    },
+    "consumo_kafka": {
+      "sucesso": true,
+      "tempo": 6.4169652462005615,
+      "detalhes": {
+        "mensagens_consumidas": 5
+      }
+    },
+    "persistencia_postgres": {
+      "sucesso": true,
+      "tempo": 7.598452091217041,
+      "detalhes": {
+        "registros_inseridos": 2
+      }
+    },
+    "latencia_e2e": {
+      "sucesso": false,
+      "tempo": 8.599190711975098,
+      "detalhes": {
+        "erro": "StockDataProducer.__init__() got an unexpected keyword argument 'kafka_bootstrap_servers'"
+      }
+    }
+  }
+}

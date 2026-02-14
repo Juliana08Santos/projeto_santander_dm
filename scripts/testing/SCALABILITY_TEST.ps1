@@ -92,7 +92,7 @@ Write-Host "Passou: $testPassCount testes" -ForegroundColor Green
 Write-Host "Falhou: $testFailCount testes" -ForegroundColor $(if ($testFailCount -gt 0) { "Red" } else { "Green" })
 
 if ($testFailCount -eq 0) {
-    Write-Host "`n✅ SUCESSO!" -ForegroundColor Green
+    Write-Host "`n[OK] SUCESSO!" -ForegroundColor Green
     
     # Mostra resultados disponíveis
     $latestResults = Get-ChildItem "data/benchmarks" -Filter "benchmark_results_*.json" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -101,13 +101,13 @@ if ($testFailCount -eq 0) {
     
     Write-Host "`nArquivos gerados:" -ForegroundColor Cyan
     if ($latestResults) {
-        Write-Host "📊 Metricas: $($latestResults.FullName)" -ForegroundColor White
+        Write-Host "[DADOS] Metricas: $($latestResults.FullName)" -ForegroundColor White
     }
     if ($latestChart) {
-        Write-Host "📈 Graficos: $($latestChart.FullName)" -ForegroundColor White
+        Write-Host "[CRESCIMENTO] Graficos: $($latestChart.FullName)" -ForegroundColor White
     }
     if ($latestReport) {
-        Write-Host "📄 Relatorio: $($latestReport.FullName)" -ForegroundColor White
+        Write-Host " Relatorio: $($latestReport.FullName)" -ForegroundColor White
     }
     
     # Extrair throughput do último benchmark
@@ -123,7 +123,7 @@ if ($testFailCount -eq 0) {
     Write-Host "3. Usar metricas na apresentacao para banca"
     
 } else {
-    Write-Host "`n❌ ALGUNS TESTES FALHARAM" -ForegroundColor Red
+    Write-Host "`n[ERRO] ALGUNS TESTES FALHARAM" -ForegroundColor Red
 }
 
 Write-Host "`n===========================================" -ForegroundColor Cyan

@@ -1,0 +1,86 @@
+# ============================================================================
+# ClickHouse OLAP Data Warehouse
+# ============================================================================
+# 
+# Purpose: Configure ClickHouse columnar database for analytical queries
+# Features:
+# - Star schema (fact + dimensions)
+# - Materialized views (pre-computed aggregations)
+# - Partitioning by month
+# - 10x faster than PostgreSQL for analytics
+# 
+# Architecture:
+# - stock_prices_fact: Central fact table (partitioned by month)
+# - ticker_dim: Ticker dimension (PETR4, VALE3, etc.)
+# - time_dim: Time dimension (date hierarchy)
+# - market_dim: Market dimension (BOVESPA, NYSE)
+# - Materialized views: daily_stats_mv, monthly_stats_mv
+#
+# ============================================================================
+
+version: '3.8'
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: santander-clickhouse
+    hostname: clickhouse
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native protocol
+      - "9009:9009"  # Inter-server HTTP
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - clickhouse-logs:/var/log/clickhouse-server
+      - ./clickhouse/init-scripts:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.xml:/etc/clickhouse-server/config.d/custom.xml:ro
+      - ./clickhouse/users.xml:/etc/clickhouse-server/users.d/custom_users.xml:ro
+    environment:
+      CLICKHOUSE_DB: santander_dw
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-admin123}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    networks:
+      - santander-network
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  clickhouse-init:
+    image: clickhouse/clickhouse-client:latest
+    container_name: santander-clickhouse-init
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./clickhouse/init-db.sql:/init-db.sql:ro
+    command: >
+      clickhouse-client
+      --host clickhouse
+      --port 9000
+      --user admin
+      --password admin123
+      --multiquery < /init-db.sql
+    networks:
+      - santander-network
+    restart: "no"
+
+networks:
+  santander-network:
+    external: true
+
+volumes:
+  clickhouse-data:
+    driver: local
+  clickhouse-logs:
+    driver: local

@@ -1,5 +1,4 @@
-version: '3.8'
-
+ # version removido para compatibilidade
 services:
   # Zookeeper - Gerencia o cluster Kafka
   zookeeper:
@@ -18,6 +17,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # MinIO - Armazenamento cloud S3 local
+  minio:
+    image: minio/minio:latest
+    container_name: santander_minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+    networks:
+      - streaming-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # Kafka Broker
   kafka:
     image: confluentinc/cp-kafka:7.5.0
@@ -28,15 +48,28 @@ services:
     ports:
       - "9092:9092"
       - "9093:9093"
+      - "9094:9094"  # Porta SSL
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:9093
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:9093,SASL_SSL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT,SASL_SSL:SASL_SSL
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # Configuração SSL/TLS (Requisito 5: Segurança)
+      KAFKA_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.server.keystore.jks
+      KAFKA_SSL_KEYSTORE_PASSWORD: test1234
+      KAFKA_SSL_KEY_PASSWORD: test1234
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.server.truststore.jks
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: test1234
+      KAFKA_SSL_CLIENT_AUTH: none
+      # SASL Configuration
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+    volumes:
+      - ./config/ssl:/etc/kafka/secrets
     networks:
       - streaming-network
     healthcheck:
@@ -60,17 +93,190 @@ services:
     networks:
       - streaming-network
 
+  # Prometheus - Coleta métricas
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: santander_prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - streaming-network
+
+  # Grafana - Dashboards de visualização
+  grafana:
+    image: grafana/grafana:latest
+    container_name: santander_grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - streaming-network
+
+  # PostgreSQL + TimescaleDB - Banco de dados para consultas analíticas
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: santander_postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: santander_stocks
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/setup/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    networks:
+      - streaming-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d santander_stocks"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PostgreSQL - Banco de metadados do Airflow
+  postgres-airflow:
+    image: postgres:15
+    container_name: santander_postgres_airflow
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-airflow-data:/var/lib/postgresql/data
+    networks:
+      - streaming-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Apache Airflow - Orquestração de pipelines ETL
+  airflow:
+    image: apache/airflow:2.8.0-python3.11
+    container_name: santander_airflow
+    depends_on:
+      postgres-airflow:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      # Core
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres-airflow/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'UKMzEm3yIuFYEq1y3-2FxPNWSVwRASpahmQ9kQfEr8E='
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'false'
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      
+      # Webserver
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: 'true'
+      AIRFLOW__WEBSERVER__SECRET_KEY: 'santander_secret_key_2026'
+      AIRFLOW__WEBSERVER__WTF_CSRF_ENABLED: 'False'
+      AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+      
+      # Scheduler
+      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: 'true'
+      
+      # Conectividade
+      AIRFLOW__CORE__ENABLE_XCOM_PICKLING: 'true'
+      
+      # Credenciais de acesso externas
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      
+      # Admin user
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin123
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/plugins:/opt/airflow/plugins
+      - ./src:/opt/airflow/src
+      - ./data:/opt/airflow/data
+    networks:
+      - streaming-network
+    command: >
+      bash -c "
+        pip install --no-cache-dir kafka-python minio pandas numpy requests &&
+        airflow db init &&
+        airflow users create --username admin --password admin123 --firstname Admin --lastname User --role Admin --email admin@example.com 2>/dev/null || true &&
+        (airflow webserver &) &&
+        airflow scheduler
+      "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Jaeger - Tracing Distribuído (GAP-006)
+  # UI: http://localhost:16686
+  # Coleta traces de toda a arquitetura Lambda
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    container_name: santander_jaeger
+    environment:
+      # Configuração de armazenamento em memória (desenvolvimento)
+      COLLECTOR_ZIPKIN_HOST_PORT: ":9411"
+      COLLECTOR_OTLP_ENABLED: "true"
+      # Limites de armazenamento (últimos 7 dias)
+      SPAN_STORAGE_TYPE: memory
+      MEMORY_MAX_TRACES: 100000
+    ports:
+      # Jaeger UI - Interface web para visualização de traces
+      - "16686:16686"
+      # OTLP gRPC - Protocolo OpenTelemetry padrão
+      - "4317:4317"
+      # OTLP HTTP - Alternativa HTTP do OpenTelemetry
+      - "4318:4318"
+      # Jaeger Thrift - Protocolo legado Jaeger
+      - "14268:14268"
+      # Zipkin - Compatibilidade com Zipkin
+      - "9411:9411"
+    networks:
+      - streaming-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:16686"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
 networks:
   streaming-network:
     driver: bridge
 
+volumes:
+  minio-data:
+    driver: local
+  postgres-data:
+    driver: local
+  postgres-airflow-data:
+    driver: local
+
 # COMO USAR:
 # 1. Iniciar: docker-compose up -d
 # 2. Ver logs: docker-compose logs -f kafka
-# 3. Acessar UI: http://localhost:8080
-# 4. Parar: docker-compose down
+# 3. Acessar PostgreSQL: localhost:5432 (user: admin, password: admin123)
+# 6. Parar: docker-compose down
 #
-# TOPICOS CRIADOS AUTOMATICAMENTE:
+# SERVICOS:
+# - Kafka: Streaming de dados em tempo real
+# - PostgreSQL + TimescaleDB: Banco de dados para consultas analíticas
+# - MinIO: Armazenamento cloud S3-compatible
+# - Prometheus + Grafana: Monitoramento e dashboards
+#
+# TOPICOS KAFKA:
+# - stock-prices (dados de acoes em tempo real
 # - stock-prices (dados de acoes em tempo real)
 # - stock-prices-bronze (camada bronze)
 # - stock-prices-silver (camada silver pos-limpeza)

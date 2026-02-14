@@ -35,12 +35,12 @@ jobs:
         
     - name: Verificar formatação com Black
       run: |
-        black --check --diff src/ || echo "⚠️ Arquivos precisam formatação (black src/)"
+        black --check --diff src/ || echo "[AVISO] Arquivos precisam formatação (black src/)"
       continue-on-error: true
       
     - name: Verificar imports com isort
       run: |
-        isort --check-only --diff src/ || echo "⚠️ Imports precisam ordenação (isort src/)"
+        isort --check-only --diff src/ || echo "[AVISO] Imports precisam ordenação (isort src/)"
       continue-on-error: true
       
     - name: Lint com Flake8
@@ -125,7 +125,7 @@ jobs:
         from datetime import datetime, timedelta
         from src.data_quality import DataQualityChecker
         
-        print('🧪 Gerando dados de teste...')
+        print('[TESTE] Gerando dados de teste...')
         df = pd.DataFrame({
             'ticker': np.random.choice(['PETR4', 'VALE3', 'ITUB4'], 1000),
             'data': pd.date_range(end=datetime.now(), periods=1000, freq='1min'),
@@ -134,7 +134,7 @@ jobs:
             'volume': np.random.randint(1000, 1000000, 1000)
         })
         
-        print('✅ Dados criados: {} linhas'.format(len(df)))
+        print('[OK] Dados criados: {} linhas'.format(len(df)))
         
         checker = DataQualityChecker(layer='bronze')
         results = checker.run_all_validations(
@@ -145,19 +145,19 @@ jobs:
             max_age_hours=24
         )
         
-        print('📊 Resultados de qualidade:')
+        print('[DADOS] Resultados de qualidade:')
         for check, result in results.items():
-            status = '✅' if result['passed'] else '❌'
+            status = '[OK]' if result['passed'] else '[ERRO]'
             print(f'{status} {check}: {result[\"score\"]:.1f}%')
         
         quality_score = checker.calculate_quality_score(results)
-        print(f'\n📈 Score final: {quality_score:.1f}%')
+        print(f'\n[CRESCIMENTO] Score final: {quality_score:.1f}%')
         
         if quality_score < 90:
-            print('❌ FALHOU: Score abaixo de 90%')
+            print('[ERRO] FALHOU: Score abaixo de 90%')
             exit(1)
         else:
-            print('✅ PASSOU: Qualidade aceitável')
+            print('[OK] PASSOU: Qualidade aceitável')
         "
         
     - name: Upload relatórios de qualidade
@@ -198,7 +198,7 @@ jobs:
         python -c "
         from src.scalability_benchmark import ScalabilityBenchmark
         
-        print('🚀 Executando benchmark de escalabilidade (modo CI)...')
+        print('[EXECUCAO] Executando benchmark de escalabilidade (modo CI)...')
         benchmark = ScalabilityBenchmark(output_dir='data/benchmarks')
         
         # Rodar apenas com volumes menores para CI (rápido)
@@ -207,7 +207,7 @@ jobs:
             add_complexity=False
         )
         
-        print('\n📊 Resultados do Benchmark:')
+        print('\n[DADOS] Resultados do Benchmark:')
         for result in results:
             n = result['n_rows']
             total_time = result['total_time']
@@ -219,10 +219,10 @@ jobs:
         min_throughput = 50000  # 50k linhas/segundo mínimo
         for result in results:
             if result['throughput'] < min_throughput:
-                print(f'❌ FALHOU: Throughput {result[\"throughput\"]:,.0f} < {min_throughput:,}')
+                print(f'[ERRO] FALHOU: Throughput {result[\"throughput\"]:,.0f} < {min_throughput:,}')
                 exit(1)
         
-        print('✅ PASSOU: Throughput aceitável')
+        print('[OK] PASSOU: Throughput aceitável')
         "
         
     - name: Upload resultados de benchmark
@@ -257,10 +257,10 @@ jobs:
         
     - name: Validar sintaxe dos notebooks
       run: |
-        echo "🔍 Validando notebooks..."
+        echo "[BUSCA] Validando notebooks..."
         for notebook in *.ipynb; do
           echo "Validando $notebook..."
-          jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=60 "$notebook" || echo "⚠️ $notebook falhou"
+          jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=60 "$notebook" || echo "[AVISO] $notebook falhou"
         done
       continue-on-error: true
 
@@ -286,12 +286,12 @@ jobs:
         
     - name: Verificar vulnerabilidades em dependências
       run: |
-        safety check --json || echo "⚠️ Vulnerabilidades encontradas (veja relatório)"
+        safety check --json || echo "[AVISO] Vulnerabilidades encontradas (veja relatório)"
       continue-on-error: true
       
     - name: Análise de segurança do código
       run: |
-        bandit -r src/ -f json -o bandit-report.json || echo "⚠️ Problemas de segurança encontrados"
+        bandit -r src/ -f json -o bandit-report.json || echo "[AVISO] Problemas de segurança encontrados"
       continue-on-error: true
       
     - name: Upload relatório de segurança
@@ -325,15 +325,15 @@ jobs:
         
     - name: Gerar documentação
       run: |
-        echo "📚 Gerando documentação do projeto..."
+        echo " Gerando documentação do projeto..."
         mkdir -p build/docs
         cp -r docs/* build/docs/ || echo "Sem docs/ para copiar"
         cp README.md build/docs/
-        echo "✅ Documentação gerada"
+        echo "[OK] Documentação gerada"
         
     - name: Deploy para GitHub Pages (simulado)
       run: |
-        echo "🚀 Deploy simulado (configure GitHub Pages para deploy real)"
+        echo "[EXECUCAO] Deploy simulado (configure GitHub Pages para deploy real)"
         echo "Arquivos prontos em build/docs/"
         ls -la build/docs/
 
@@ -347,15 +347,15 @@ jobs:
     steps:
     - name: Resumo dos resultados
       run: |
-        echo "📊 Pipeline CI/CD Finalizado"
+        echo "[DADOS] Pipeline CI/CD Finalizado"
         echo "=============================="
-        echo "✅ Code Quality: Concluído"
-        echo "✅ Unit Tests: Concluído"
-        echo "✅ Data Quality: Concluído"
-        echo "✅ Scalability: Concluído"
-        echo "✅ Security Scan: Concluído"
+        echo "[OK] Code Quality: Concluído"
+        echo "[OK] Unit Tests: Concluído"
+        echo "[OK] Data Quality: Concluído"
+        echo "[OK] Scalability: Concluído"
+        echo "[OK] Security Scan: Concluído"
         echo ""
-        echo "🎯 Pronto para Data Expert Badge!"
+        echo "[OBJETIVO] Pronto para Data Expert Badge!"
         
     # Aqui você pode adicionar notificação real (Slack, Discord, etc)
     # - name: Notificar Slack
@@ -364,5 +364,5 @@ jobs:
     #     webhook-url: ${{ secrets.SLACK_WEBHOOK }}
     #     payload: |
     #       {
-    #         "text": "Pipeline executado com sucesso! ✅"
+    #         "text": "Pipeline executado com sucesso! [OK]"
     #       }
