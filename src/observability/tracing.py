@@ -126,8 +126,8 @@ def setup_tracing(
     # Registrar globalmente
     trace.set_tracer_provider(provider)
     
-    logger.info(f"✓ Tracing configurado: {service_name} → {jaeger_endpoint}")
-    logger.info(f"✓ Jaeger UI: http://localhost:16686")
+    logger.info(f"Tracing configurado: {service_name} -> {jaeger_endpoint}")
+    logger.info(f"Jaeger UI: http://localhost:16686")
     
     return provider
 

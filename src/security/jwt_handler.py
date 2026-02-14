@@ -73,7 +73,7 @@ class JWTHandler:
         # Warning se usando secret key padrão
         if secret_key == "your-secret-key-change-in-production":
             logger.warning(
-                "⚠️ USANDO SECRET KEY PADRÃO! Defina JWT_SECRET_KEY em produção!"
+                "ATENCAO: Usando secret key padrao. Defina JWT_SECRET_KEY em producao."
             )
     
     def create_token(

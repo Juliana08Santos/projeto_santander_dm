@@ -153,13 +153,13 @@ class MonitoringManager:
         violations = self.sla_monitor.get_recent_violations(hours=24)
 
         summary = f"""
-📊 **Daily Pipeline Summary**
+**Resumo Diario do Pipeline**
 
 - Alertas enviados: {self.alerts_sent}
-- Violações de SLA: {len(violations)}
-- Último alerta: {self.last_alert_time.strftime('%H:%M:%S') if self.last_alert_time else 'N/A'}
+- Violacoes de SLA: {len(violations)}
+- Ultimo alerta: {self.last_alert_time.strftime('%H:%M:%S') if self.last_alert_time else 'N/A'}
 
-Status: {'✅ All systems operational' if len(violations) == 0 else '⚠️ Issues detected'}
+Status: {'Todos os sistemas operacionais' if len(violations) == 0 else 'Problemas detectados'}
         """
 
         self.send_alert(

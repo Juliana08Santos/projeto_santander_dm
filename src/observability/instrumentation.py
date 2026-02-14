@@ -73,7 +73,7 @@ def instrument_fastapi(app) -> None:
         
         FastAPIInstrumentor.instrument_app(app)
         
-        logger.info("✓ FastAPI instrumentado: endpoints rastreados automaticamente")
+        logger.info("FastAPI instrumentado: endpoints rastreados automaticamente")
         logger.info("  → Todos os requests HTTP terão spans no Jaeger")
         
     except ImportError:
@@ -138,7 +138,7 @@ def instrument_kafka() -> None:
         
         KafkaInstrumentor().instrument()
         
-        logger.info("✓ Kafka instrumentado: producer/consumer rastreados")
+        logger.info("Kafka instrumentado: producer/consumer rastreados")
         logger.info("  → Trace context propagado automaticamente via headers")
         logger.info("  → Visibilidade completa do fluxo: API → Kafka → Consumer")
         
@@ -196,7 +196,7 @@ def instrument_postgresql() -> None:
         
         Psycopg2Instrumentor().instrument()
         
-        logger.info("✓ PostgreSQL instrumentado: queries SQL rastreadas")
+        logger.info("PostgreSQL instrumentado: queries SQL rastreadas")
         logger.info("  → Visibilidade de performance de cada query")
         logger.info("  → Identifica queries lentas automaticamente")
         
@@ -246,7 +246,7 @@ def instrument_redis() -> None:
         
         RedisInstrumentor().instrument()
         
-        logger.info("✓ Redis instrumentado: comandos rastreados")
+        logger.info("Redis instrumentado: comandos rastreados")
         logger.info("  → Cache hits/misses visíveis no Jaeger")
         
     except ImportError:
@@ -299,7 +299,7 @@ def instrument_requests() -> None:
         
         RequestsInstrumentor().instrument()
         
-        logger.info("✓ Requests instrumentado: chamadas HTTP rastreadas")
+        logger.info("Requests instrumentado: chamadas HTTP rastreadas")
         logger.info("  → APIs externas (Yahoo Finance, BCB) visíveis no trace")
         
     except ImportError:
