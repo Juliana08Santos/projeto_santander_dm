@@ -1,4 +1,11 @@
 """Script simples para testar producer Kafka"""
+import sys
+import io
+# Força UTF-8 no terminal Windows
+if sys.platform == 'win32':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 import json
 from datetime import datetime
 from kafka import KafkaProducer
@@ -15,7 +22,7 @@ try:
         value_serializer=lambda v: json.dumps(v).encode('utf-8'),
         request_timeout_ms=10000
     )
-    print("✅ Producer conectado ao Kafka (localhost:9092)")
+    print("[OK] Producer conectado ao Kafka (localhost:9092)")
     
     # Enviar 10 mensagens de teste
     topic = 'stock-prices'
@@ -40,10 +47,10 @@ try:
     producer.flush()
     producer.close()
     
-    print(f"\n✅ SUCESSO: {total_sent} mensagens enviadas ao tópico '{topic}'")
+    print(f"\n[OK] SUCESSO: {total_sent} mensagens enviadas ao topico '{topic}'")
     print("\n========================================\n")
     
 except Exception as e:
-    print(f"\n❌ ERRO: {e}")
+    print(f"\n[ERRO] FALHA: {e}")
     print("========================================\n")
     exit(1)
