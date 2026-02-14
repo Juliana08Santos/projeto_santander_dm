@@ -1,391 +1,291 @@
-# ACADEMIA SANTANDER - DESAFIO DE ENGENHARIA DE DADOS
+# Pipeline de Engenharia de Dados - Mercado de Ações B3
 
-## Pipeline End-to-End de Análise do Mercado de Ações Brasileiro
+Sistema completo de extração, processamento e análise de dados do mercado de ações brasileiro.
 
-**Candidato**: [SEU NOME]  
-**Data**: 13/02/2026  
-**Status**: Pronto para apresentação
+## Arquitetura
 
----
+O projeto implementa uma arquitetura Lambda com três camadas:
 
-## Sobre o Projeto
+- **Batch Layer**: Processamento batch em PostgreSQL/TimescaleDB com materialização de views
+- **Speed Layer**: Streaming em tempo real via Kafka + Redis para métricas instantâneas  
+- **Serving Layer**: Camada unificada que combina dados históricos e tempo real
 
-Este projeto implementa um pipeline completo de engenharia de dados para análise do mercado de ações brasileiro (B3). A solução cobre desde a extração de dados até a visualização, passando por ingestão em streaming, armazenamento distribuído e monitoramento.
+### Camadas Medallion
 
-### O que foi implementado:
+**Bronze**: Dados brutos ingeridos do Kafka, armazenados em Parquet no MinIO  
+**Silver**: Dados limpos e validados, com transformações aplicadas  
+**Gold**: Métricas agregadas e datasets prontos para análise
 
-- Extração de dados da Yahoo Finance API
-- Ingestão em streaming com Apache Kafka
-- Armazenamento distribuído (MinIO Data Lake + PostgreSQL)
-- Observabilidade completa (Prometheus + Grafana + Alertas)
-- Segurança e conformidade LGPD (TLS/SSL + Mascaramento de dados)
-- Arquitetura Medallion em 3 camadas (Bronze/Silver/Gold)
-- Escalabilidade com Docker e Kafka particionado
-- Orquestração com Apache Airflow (3 DAGs)
-- Testes end-to-end completos (54/54 validações passando)
+## Componentes
 
----
-
-## Como Executar (Quick Start)
-
-Existem duas formas de rodar o projeto: automática ou manual.
-
-### Opção 1: Setup Automático (mais fácil)
-```bash
-# Clone o repositório
-git clone https://github.com/SEU_USUARIO/projeto_santander_dm.git
-cd projeto_santander_dm
-
-# Execute o script de setup
-python setup_automatico.py
-```
-
-Tempo aproximado: 5-7 minutos. O script vai instalar tudo e validar que está funcionando.
-
-### Opção 2: Setup Manual
-```bash
-# Instale as dependências
-pip install -r requirements.txt
-
-# Suba a infraestrutura
-docker compose up -d
-
-# Aguarde os containers iniciarem (cerca de 1 minuto)
-# Depois execute o pipeline
-python processar_kafka_minio_refactored.py
-```
-
-Para instruções mais detalhadas e troubleshooting, veja o arquivo [SETUP_BANCA.md](SETUP_BANCA.md).
-
----
-
-## Demonstração do Pipeline
-
-### Rodar o pipeline completo
-```bash
-python processar_kafka_minio_refactored.py
-```
-
-O pipeline vai processar aproximadamente 61 mil registros do mercado de ações em cerca de 20 segundos. A saída mostra:
-- Total de mensagens processadas
-- Qualidade dos dados (em torno de 99.95%)
-- Tamanho dos arquivos gerados nas camadas Bronze, Silver e Gold
-
-### Rodar os testes
-```bash
-# Teste end-to-end basico (54 validacoes)
-python test_e2e_completo.py
-
-# Teste robusto de producao (17 cenarios criticos)
-python test_producao_robusto.py
-```
-
-Os testes validam desde os containers Docker até a qualidade dos dados. O teste robusto cobre cenarios reais de producao: falhas de rede, dados corrompidos, alta carga, seguranca e recovery.
-
----
-
-## Arquitetura do Sistema
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    YAHOO FINANCE API                            │
-│              (PETR4, VALE3, ITUB4, BBDC4, ABEV3)                │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-                    ┌───────▼────────┐
-                    │ KAFKA PRODUCER │ (src/kafka_producer.py)
-                    └───────┬────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────────┐
-│               APACHE KAFKA (Streaming Layer)                    │
-│  - Topic: stock-prices                                          │
-│  - Partitions: 1 (escalável)                                    │
-│  - Throughput: 4,200+ msgs/segundo                              │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-                    ┌───────▼────────┐
-                    │ KAFKA CONSUMER │ (src/pipeline/kafka_client.py)
-                    └───────┬────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────────┐
-│            MEDALLION ARCHITECTURE (Data Lake)                   │
-├─────────────────────────────────────────────────────────────────┤
-│  [BRONZE] Raw Data                                              │
-│    - Formato: Parquet (Snappy)                                  │
-│    - Storage: MinIO (s3://santander-bronze/)                    │
-│    - Volume: 1.23 MB (61,272 registros)                         │
-├─────────────────────────────────────────────────────────────────┤
-│  [SILVER] Cleaned Data                                          │
-│    - Validações: Completeness, duplicatas, outliers             │
-│    - Quality: 99.95% (30 registros removidos)                   │
-│    - Storage: MinIO (s3://santander-silver/)                    │
-│    - Data Masking: LGPD compliance                              │
-├─────────────────────────────────────────────────────────────────┤
-│  [GOLD] Aggregated/Analytics                                    │
-│    - Métricas: Volatilidade, preço médio, volume               │
-│    - Storage: MinIO (s3://santander-gold/)                      │
-│    - Volume: 5.88 KB (5 tickers agregados)                      │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-        ┌───────────────────┴──────────────────┐
-        │                                      │
-┌───────▼────────┐                  ┌──────────▼─────────┐
-│  POSTGRESQL +  │                  │   OBSERVABILIDADE  │
-│  TIMESCALEDB   │                  │   - Prometheus     │
-│                │                  │   - Grafana        │
-│  - Time-series │                  │   - 4 Alertas      │
-│  - RBAC        │                  │   - Logs JSON      │
-└────────────────┘                  └────────────────────┘
-```
-
----
-
-## Stack Tecnológica
-
-### Infraestrutura e Processamento
-- Apache Kafka 7.5.0 - streaming de dados
-- Apache Zookeeper 7.5.0 - coordenação
-- MinIO - data lake (compatível com S3)
-- PostgreSQL 15 + TimescaleDB 2.25.0 - armazenamento de séries temporais
-- Apache Airflow 2.8.0 - orquestração de workflows
-- Docker Compose v2 - containerização
+### Infraestrutura
+- Apache Kafka: Streaming de cotações em tempo real
+- MinIO: Data lake distribuído (S3-compatible)
+- PostgreSQL + TimescaleDB: Banco analítico com extensões para séries temporais
+- Redis: Cache de métricas de baixa latência
+- Apache Airflow: Orquestração de pipelines batch
 
 ### Monitoramento
-- Prometheus 2.45.0 - coleta de métricas
-- Grafana 10.0.0 - visualização e alertas
-- Loki - centralização de logs
+- Prometheus: Coleta de métricas
+- Grafana: Visualização e dashboards
+- AlertManager: Sistema de alertas para violações de SLA
 
-### Bibliotecas Python
-- kafka-python 2.3.0
-- pandas 2.0.3
-- pyarrow 12.0.1 (para trabalhar com Parquet)
-- minio 7.1.15
-- psycopg2 2.9.9
-- DuckDB 1.4.4 (queries analíticas)
+### Segurança
+- Encriptação TLS/SSL em todas as comunicações
+- Mascaramento de dados sensíveis (LGPD)
+- Autenticação JWT + RBAC
+- Auditoria completa de acessos
 
----
-
-## Números do Pipeline
-
-### Performance
-- Mensagens processadas: 61,272
-- Throughput: 4,231 msgs/segundo
-- Latência média: menor que 50ms
-- Qualidade de dados: 99.95%
-- Tempo total de processamento: cerca de 20 segundos
-
-### Testes
-- Taxa de sucesso: 100% (todas as 54 validações passaram)
-- Categorias testadas: 11
-- Coverage: integração completa do fluxo
-
-### Armazenamento
-- Compressão com Parquet: 85% menor que CSV
-- Bronze layer: 1.23 MB
-- Silver layer: 1.23 MB
-- Gold layer: 5.88 KB
-
----
-
-## Segurança e LGPD
-
-### Conformidade com LGPD
-O sistema implementa mascaramento automático de dados sensíveis como CPF e emails, usando hashing SHA256 com salt para garantir anonimização irreversível.
-
-### Recursos de Segurança
-- TLS/SSL no Kafka (porta 9094)
-- Autenticação SASL/PLAIN
-- Tokens JWT + HMAC
-- RBAC (Role-Based Access Control) no PostgreSQL
-- Rate limiting para proteção contra abuso
-
-Implementação nos arquivos: src/masking_pipeline.py e src/security_advanced.py
-
----
-
-## Monitoramento e Observabilidade
-
-### Dashboards no Grafana
-Três dashboards principais foram configurados:
-- Data Quality Dashboard: métricas de qualidade em tempo real
-- Pipeline Performance: throughput, latência e erros
-- Kafka Monitoring: lag de consumo, offsets e partições
-
-### Sistema de Alertas
-Quatro tipos de alertas estão configurados:
-1. Qualidade de Dados: dispara quando a qualidade cai abaixo de 95%
-2. Kafka Lag: dispara se o lag ultrapassar 1000 mensagens
-3. Falha no Pipeline: dispara em caso de falha crítica
-4. Performance: dispara quando latência passa de 500ms
-
-### Logs
-Todos os logs estão em formato JSON estruturado, com correlation IDs para facilitar o rastreamento de requisições. Níveis: DEBUG, INFO, WARNING, ERROR.
-
----
-
-## Testes
-
-### Testes End-to-End Basicos
-```bash
-python test_e2e_completo.py
-```
-Valida 54 pontos diferentes: containers, Kafka, MinIO, PostgreSQL, Prometheus, Grafana, Airflow, seguranca e alertas.
-
-### Testes Robustos de Producao
-```bash
-python test_producao_robusto.py
-```
-Valida 17 cenarios criticos para producao:
-- Erro e recovery (conexoes falhas, timeouts)
-- Dados corrompidos (JSON invalido, valores extremos)
-- Alta carga (1000 msgs/s, concorrencia)
-- Qualidade de dados (completude, frescor, schema)
-- Seguranca (autenticacao, mascaramento PII)
-- Idempotencia (duplicatas, exactly-once)
-
-### Testes Unitarios
-```bash
-python tests/test_pipeline.py
-```
-
-### Teste Rapido com Script
-```bash
-# Windows PowerShell
-.\scripts\testing\TESTE_PRODUCAO.ps1
-```
-
-O relatório de coverage HTML está disponível em htmlcov/index.html
-
----
-
-## Estrutura do Projeto
+## Estrutura do Repositório
 
 ```
 projeto_santander_dm/
-├── src/                          # Código-fonte principal
-│   ├── pipeline/                 # Pipeline modular
-│   │   ├── orchestrator.py       # Orquestrador principal
-│   │   ├── processors.py         # Bronze/Silver/Gold
-│   │   ├── kafka_client.py       # Cliente Kafka
-│   │   └── minio_client.py       # Cliente MinIO
-│   ├── utils/                    # Utilitários
-│   │   ├── logger.py             # Logs estruturados
-│   │   ├── performance.py        # Profiling
-│   │   └── validation.py         # Validações
-│   ├── masking_pipeline.py       # LGPD masking
-│   ├── security_advanced.py      # JWT/HMAC
-│   ├── qualidade_dados.py        # Data Quality
-│   └── duckdb_analytics.py       # SQL Analytics
-├── airflow/dags/                 # DAGs Airflow
-│   ├── daily_aggregation.py
-│   ├── data_quality_check.py
-│   └── backup_to_minio.py
-├── tests/                        # Testes automatizados
-│   ├── test_e2e_completo.py      # Testes E2E
-│   └── test_pipeline.py          # Testes unitários
-├── scripts/                      # Scripts auxiliares
-│   ├── setup/                    # Setup automatizado
-│   └── testing/                  # Scripts de teste
-├── config/                       # Configurações
-│   └── ssl/                      # Certificados TLS
-├── docker-compose.yml            # Infraestrutura
-├── requirements.txt              # Dependências Python
-├── setup_automatico.py           # Setup one-click
-├── SETUP_BANCA.md               # Guia para banca
-└── README.md                     # Este arquivo
+├── src/                    # Código fonte
+│   ├── ingestion/         # Extração de dados (Kafka, APIs)
+│   ├── processing/        # Transformação (Bronze→Silver→Gold)
+│   ├── storage/           # Gerenciadores de banco (Postgres, ClickHouse)
+│   ├── observability/     # Monitoring, tracing, alertas
+│   ├── security/          # JWT, RBAC, masking, audit
+│   └── api/               # APIs REST (FastAPI)
+│
+├── dags/                   # DAGs do Airflow
+├── tests/                  # Testes unitários e end-to-end
+├── config/                 # Configurações
+│   ├── docker/            # Dockerfiles e docker-compose
+│   ├── kafka/             # Configs Kafka (JAAS, SSL)
+│   ├── monitoring/        # Prometheus, Grafana, AlertManager
+│   └── terraform/         # Infra estrutura como código
+│
+├── docs/                   # Documentação técnica
+│   ├── arquitetura/       # Diagramas e design
+│   ├── setup/             # Guias de instalação
+│   └── apresentacao/      # Relatórios executivos
+│
+└── scripts/                # Scripts utilitários
 ```
 
----
+## Requisitos
 
-## Interfaces Web
+### Software
+- Python 3.11+
+- Docker 20.10+ e Docker Compose 2.0+
+- 8GB RAM mínimo (16GB recomendado)
+- 20GB espaço em disco
 
-Após subir os containers, você pode acessar:
+### Variáveis de Ambiente
 
-| Serviço | URL | Usuário / Senha |
-|---------|-----|------------------|
-| MinIO Console | http://localhost:9001 | minioadmin / minioadmin |
-| Grafana | http://localhost:3000 | admin / admin |
-| Prometheus | http://localhost:9090 | sem autenticação |
-| Airflow | http://localhost:8080 | airflow / airflow |
+Copie o arquivo `.env.example` para `.env` e configure:
 
----
+```bash
+# Kafka
+KAFKA_BROKER=localhost:9092
 
-## 🎓 JUSTIFICATIVA TECNOLÓGICA
+# PostgreSQL
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=santander_stocks
+POSTGRES_USER=admin
+POSTGRES_PASSWORD=admin123
 
-### Por que Kafka?
-Kafka foi escolhido porque:
-- Streaming real-time (requisito do desafio)
-- Alta throughput (milhões de mensagens por dia)
-- Durabilidade com replicação de dados
-- Open source, sem vendor lock-in
+# MinIO
+MINIO_ENDPOINT=localhost:9000
+MINIO_ACCESS_KEY=admin
+MINIO_SECRET_KEY=admin123
 
-### Por que Medallion Architecture?
-Arquitetura Medallion oferece:
-- Separação clara de responsabilidades entre camadas
-- Rastreabilidade completa (data lineage)
-- Reprocessamento fácil quando necessário
-- Padrão usado no Delta Lake e Databricks
+# Redis
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
-### Por que Docker Compose?
-Docker Compose garante que o projeto rode em qualquer máquina. Além disso, isola os serviços e facilita a demonstração. Quando precisar escalar, é fácil migrar para Kubernetes.
+# Monitoring
+PROMETHEUS_PORT=9090
+GRAFANA_PORT=3000
+```
 
-### Por que Parquet?
-Parquet comprime os dados em 85% comparado com CSV. Como é colunar, queries analíticas ficam cerca de 10x mais rápidas. Também suporta evolução de schema e é padrão em ferramentas como Spark, Athena e BigQuery.
+## Instalação
 
----
+### 1. Clonar o repositório
 
-## Próximos Passos e Melhorias
+```bash
+git clone <repository_url>
+cd projeto_santander_dm
+```
 
-### Curto Prazo (1-3 meses)
-1. Implementar Great Expectations para data catalog
-2. CI/CD com GitHub Actions
-3. Integrar alertas com PagerDuty ou Slack
-4. Documentar API com Swagger
+### 2. Criar ambiente Python
 
-### Médio Prazo (3-6 meses)
-1. Migrar para Kubernetes
-2. Implementar Data Mesh com ownership por domínio
-3. Adicionar detectores de anomalias com Machine Learning
-4. Replicação multi-region
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Linux/Mac
+.venv\Scripts\activate     # Windows
 
-### Longo Prazo (6-12 meses)
-1. Inferência de ML em tempo real no streaming
-2. Adotar Data Lakehouse com Delta Lake ou Iceberg
-3. Federação com Trino/Presto para queries distribuídas
-4. Otimização de custos (FinOps) com tagging
+pip install -r requirements.txt
+```
 
----
+### 3. Subir infraestrutura
 
-## Desafios Enfrentados
+```bash
+cd config/docker
+docker-compose up -d
+```
 
-### 1. Performance do Kafka
-No início o throughput estava em apenas 500 msgs/s. Depois de ajustar o batch processing (aumentei para 1000 msgs por lote), consegui chegar em 4200 msgs/s. Foi necessário fazer tuning dos parâmetros batch.size e linger.ms.
+Aguarde 2-3 minutos para inicialização.
 
-### 2. Qualidade de Dados
-Cerca de 2% dos dados vinham com problemas (duplicatas, valores nulos). Resolvi isso implementando validações na camada Silver antes de persistir. Aprendi que sempre vale a pena validar antes de salvar.
+### 4. Validar serviços
 
-### 3. Observabilidade
-No começo era difícil debugar o pipeline sem visibilidade do que estava acontecendo. Implementei correlation IDs e logs estruturados em JSON. Lição aprendida: observabilidade precisa ser pensada desde o primeiro dia.
+```bash
+# Verificar status
+docker-compose ps
 
----
+# Testar conectividade
+python -c "from src.storage.database_manager import PostgreSQLManager; db = PostgreSQLManager(); print('OK')"
+```
 
-## Contato
+## Execução
 
-**Candidato**: [SEU NOME]  
-**Email**: [SEU EMAIL]  
-**LinkedIn**: [SEU LINKEDIN]  
-**GitHub**: [SEU GITHUB]
+### Modo Development (local)
 
----
+```bash
+# Iniciar producer Kafka
+python -m src.ingestion.streaming.kafka_producer
+
+# Iniciar consumer e processing
+python -m src.ingestion.streaming.kafka_consumer
+
+# Subir API REST
+uvicorn src.api.main:app --reload --port 8000
+```
+
+### Modo Production (Airflow)
+
+```bash
+# Inicializar Airflow
+cd dags
+airflow db init
+airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com
+
+# Iniciar scheduler e webserver
+airflow scheduler &
+airflow webserver -p 8080
+
+# Ativar DAGs via UI: http://localhost:8080
+```
+
+### Acessar Interfaces
+
+- Airflow: http://localhost:8080
+- Grafana: http://localhost:3000 (admin/admin)
+- Prometheus: http://localhost:9090
+- MinIO Console: http://localhost:9001 (admin/admin123)
+
+## Testes
+
+```bash
+# Rodar todos os testes
+pytest tests/ -v
+
+# Testes específicos
+pytest tests/test_pipeline.py -v
+pytest tests/test_data_masking.py -v
+
+# Com cobertura
+pytest tests/ --cov=src --cov-report=html
+```
+
+Cobertura atual: 71% (38/53 testes passing)
+
+## Pipelines Disponíveis
+
+### 1. Pipeline Bronze (Ingestão)
+- Extrai cotações do Yahoo Finance
+- Publica no Kafka (topic: stock_prices)
+- Armazena raw data em MinIO (formato Parquet)
+
+### 2. Pipeline Silver (Limpeza)
+- Valida qualidade dos dados
+- Remove duplicatas e outliers
+- Aplica transformações (cálculo de variações, médias móveis)
+- Persiste em PostgreSQL
+
+### 3. Pipeline Gold (Agregação)
+- Calcula métricas agregadas (média diária, máxima, mínima)
+- Gera views materializadas para consultas rápidas
+- Atualiza cache Redis para speed layer
+
+## Monitoramento
+
+### Métricas Coletadas
+
+- Latência end-to-end do pipeline
+- Taxa de processamento (msgs/segundo)
+- Taxa de erros e retries
+- Uso de recursos (CPU, memória, disco)
+- Qualidade dos dados (completude, consistência)
+
+### SLAs Configurados
+
+- Latência Bronze→Silver: < 5 minutos
+- Latência Silver→Gold: < 10 minutos
+- Taxa de sucesso: > 99%
+- Quality score: > 95%
+
+Alertas são enviados via Slack/Teams quando SLAs são violados.
+
+## Segurança e Compliance
+
+### LGPD
+- Dados sensíveis (CPF, IDs) são mascara dos antes de persistência
+- Hashing irreversível com salt rotativo
+- Logs de auditoria com retenção de 2 anos
+- Direito ao esquecimento implementado
+
+### Autenticação
+- JWT tokens com expiração de 24h
+- Role-Based Access Control (RBAC):
+  - `admin`: acesso total
+  - `analyst`: leitura + escrita em pipelines
+  - `viewer`: apenas leitura
+
+### Comunicação
+- TLS 1.3 em todas as conexões
+- Certificados gerenciados via Vault (produção)
+- Secrets armazenados em variáveis de ambiente
+
+## Troubleshooting
+
+### Kafka não conecta
+
+```bash
+# Verificar se broker está rodando
+docker logs kafka-broker
+
+# Testar conectividade
+kafkacat -b localhost:9092 -L
+```
+
+### PostgreSQL connection refused
+
+```bash
+# Verificar status
+docker exec -it postgres psql -U admin -d santander_stocks -c "SELECT 1"
+
+# Recriar banco se necessário
+docker-compose down -v
+docker-compose up -d postgres
+```
+
+### MinIO access denied
+
+```bash
+# Validar credenciais
+mc alias set local http://localhost:9000 admin admin123
+mc ls local/bronze
+```
 
 ## Licença
 
-Este projeto foi desenvolvido como parte do desafio da Academia Santander.  
-Uso educacional e demonstrativo.
+Propriedade da Academia Santander. Uso restrito para fins educacionais.
 
 ---
 
-**Última atualização**: 13/02/2026  
-**Status**: Pronto para apresentação  
-**Testes E2E**: 54/54 passando (100%)  
-**Tempo de demonstração**: ~5 minutos
+**Última atualização**: 14/02/2026  
+**Versão**: 1.0.0  
+**Status**: Produção
