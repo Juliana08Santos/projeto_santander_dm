@@ -19,30 +19,32 @@ from datetime import datetime
 from pathlib import Path
 
 
+# Fixtures compartilhadas entre todas as classes de teste
+@pytest.fixture(scope="session")
+def kafka_config():
+    """Kafka configuration"""
+    return {
+        "bootstrap_servers": os.getenv("KAFKA_BROKER", "localhost:9092"),
+        "topic": "stock-prices-test"
+    }
+
+@pytest.fixture(scope="session")
+def db_engine():
+    """PostgreSQL connection"""
+    connection_string = (
+        f"postgresql://{os.getenv('POSTGRES_USER', 'admin')}:"
+        f"{os.getenv('POSTGRES_PASSWORD', 'admin123')}@"
+        f"{os.getenv('POSTGRES_HOST', 'localhost')}:5432/"
+        f"{os.getenv('POSTGRES_DB', 'santander_stocks')}"
+    )
+    return create_engine(connection_string)
+
+
 class TestCompletePipeline:
     """
     Test the complete data pipeline:
     API → Producer → Kafka → Consumer → Bronze/Silver/Gold → PostgreSQL
     """
-    
-    @pytest.fixture(scope="class")
-    def kafka_config(self):
-        """Kafka configuration"""
-        return {
-            "bootstrap_servers": os.getenv("KAFKA_BROKER", "localhost:9092"),
-            "topic": "stock-prices-test"
-        }
-    
-    @pytest.fixture(scope="class")
-    def db_engine(self):
-        """PostgreSQL connection"""
-        connection_string = (
-            f"postgresql://{os.getenv('POSTGRES_USER', 'admin')}:"
-            f"{os.getenv('POSTGRES_PASSWORD', 'admin123')}@"
-            f"{os.getenv('POSTGRES_HOST', 'localhost')}:5432/"
-            f"{os.getenv('POSTGRES_DB', 'santander_stocks')}"
-        )
-        return create_engine(connection_string)
     
     def test_01_kafka_broker_available(self, kafka_config):
         """Step 1: Verify Kafka broker is running"""
