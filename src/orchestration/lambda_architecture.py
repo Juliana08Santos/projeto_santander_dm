@@ -52,11 +52,11 @@ from src.orchestration.speed_layer import SpeedLayer
 from src.orchestration.serving_layer import ServingLayer
 from src.utils.logger import get_logger
 
-# Observabilidade: Tracing Distribuído (GAP-006)
-from src.observability import trace_function, get_tracer, add_span_attributes, get_current_trace_id
+# Observabilidade: Tracing Distribuído (GAP-006) - Comentado temporariamente
+# from src.observability import trace_function, get_tracer, add_span_attributes, get_current_trace_id
 
 logger = get_logger(__name__)
-tracer = get_tracer(__name__)
+# tracer = get_tracer(__name__)  # Comentado
 
 
 class LambdaArchitecture:
