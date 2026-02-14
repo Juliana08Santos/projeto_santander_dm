@@ -227,22 +227,21 @@ class StockDataConsumer:
                     self.process_batch(batch)
                     batch = []
         
-        # Fechar conexão com banco
-        if self.db:
-            # Refresh final das views
-            try:
-                self.db.refresh_materialized_views()
-            except:
-                pass
-            self.db.close()
-        
-                
         except KeyboardInterrupt:
             logger.info("Consumer interrompido pelo usuario")
         finally:
             # Processar batch final
             if batch:
                 self.process_batch(batch)
+            
+            # Fechar conexão com banco
+            if self.db:
+                try:
+                    self.db.refresh_materialized_views()
+                except:
+                    pass
+                self.db.close()
+            
             self.stop()
     
     def stop(self):
