@@ -179,7 +179,7 @@ echo "⚠️  Execute pytest para validar que nada quebrou"
 ### Ingestion
 ```python
 # Antes
-from src.kafka_producer import KafkaProducerService
+from src.ingestion.streaming.kafka_producer import KafkaProducerService
 
 # Depois
 from src.ingestion.kafka_producer import KafkaProducerService

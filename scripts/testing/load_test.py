@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # Add src to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
-from src.kafka_producer import StockDataProducer
+from src.ingestion.streaming.kafka_producer import StockDataProducer
 from kafka import KafkaConsumer
 import psycopg2
 from config import TICKERS_B3

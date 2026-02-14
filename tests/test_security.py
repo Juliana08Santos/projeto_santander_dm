@@ -11,7 +11,7 @@ import pytest
 import os
 import hashlib
 from unittest.mock import patch, Mock
-from src.data_masking import DataMasker
+from src.security.masking.masker import DataMasker
 
 
 class TestLGPDCompliance:

@@ -21,7 +21,7 @@ from pathlib import Path
 
 # Importar módulo de banco de dados
 try:
-    from src.database import PostgreSQLManager
+    from src.storage.database_manager import PostgreSQLManager
     DB_AVAILABLE = True
 except ImportError:
     logger.warning(" Módulo database não disponível. Salvando apenas em arquivos.")

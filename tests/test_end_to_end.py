@@ -141,7 +141,7 @@ class TestCompletePipeline:
     
     def test_06_data_masking_applied(self):
         """Step 6: Test LGPD data masking"""
-        from src.data_masking import DataMasking
+        from src.security.masking.masker import DataMasking
         
         cpf = "123.456.789-01"
         hashed_cpf = DataMasking.hash_cpf(cpf)

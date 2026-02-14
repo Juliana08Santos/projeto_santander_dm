@@ -10,7 +10,7 @@ Run:
 
 import pytest
 import pandas as pd
-from src.data_masking import DataMasker, DataAnonymizer
+from src.security.masking.masker import DataMasker, DataAnonymizer
 
 
 class TestDataMasker:

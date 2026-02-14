@@ -94,7 +94,7 @@ class PipelineOrchestrator:
         Production systems should have observability, but dev envs can skip.
         """
         try:
-            from src.observability_exporter import ObservabilityExporter
+            from src.observability.prometheus_exporter import ObservabilityExporter
             self.exporter = ObservabilityExporter(port=ObservabilityConfig.PROMETHEUS_PORT)
             self.exporter.start()
             
