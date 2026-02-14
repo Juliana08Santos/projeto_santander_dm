@@ -132,7 +132,7 @@ class TestKafkaSecuritySSL:
     def test_sasl_credentials_not_in_code(self):
         """Verify SASL credentials are not hardcoded"""
         # Check producer file
-        with open("src/kafka_producer.py", "r") as f:
+        with open("src/ingestion/streaming/kafka_producer.py", "r") as f:
             producer_code = f.read()
         
         # Should not contain hardcoded passwords
