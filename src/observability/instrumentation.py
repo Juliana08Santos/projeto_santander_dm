@@ -47,14 +47,14 @@ def instrument_fastapi(app) -> None:
     --------------------------
     Operation: GET /api/v1/tickers/PETR4.SA
     Duration: 125ms
-    Attributes:
+    Atributos:
       - http.method: GET
       - http.route: /api/v1/tickers/{ticker}
       - http.status_code: 200
       - http.client_ip: 192.168.1.100
       - ticker: PETR4.SA
     
-    Args:
+    Argumentos:
         app: Instância FastAPI
     
     Uso:
@@ -117,7 +117,7 @@ def instrument_kafka() -> None:
     --------------------------
     Operation: kafka.send - stock-prices
     Duration: 15ms
-    Attributes:
+    Atributos:
       - messaging.system: kafka
       - messaging.destination: stock-prices
       - messaging.destination_kind: topic
@@ -173,7 +173,7 @@ def instrument_postgresql() -> None:
     --------------------------
     Operation: SELECT stocks
     Duration: 245ms
-    Attributes:
+    Atributos:
       - db.system: postgresql
       - db.name: stocks_db
       - db.operation: SELECT
@@ -225,7 +225,7 @@ def instrument_redis() -> None:
     --------------------------
     Operation: SET price:PETR4.SA
     Duration: 2ms
-    Attributes:
+    Atributos:
       - db.system: redis
       - db.redis.database_index: 0
       - db.statement: SET price:PETR4.SA 31.50
@@ -280,7 +280,7 @@ def instrument_requests() -> None:
     --------------------------
     Operation: GET https://query1.finance.yahoo.com/v8/finance/chart/PETR4.SA
     Duration: 387ms
-    Attributes:
+    Atributos:
       - http.method: GET
       - http.url: https://query1.finance.yahoo.com/...
       - http.status_code: 200
@@ -324,7 +324,7 @@ def instrument_all(app=None) -> None:
     4. Kafka (streaming)
     5. FastAPI (API REST - se fornecido)
     
-    Args:
+    Argumentos:
         app: Instância FastAPI (opcional)
     
     Uso no Main:
@@ -393,7 +393,7 @@ def instrument_component(component_name: str) -> None:
     
     Útil para instrumentação seletiva ou lazy loading.
     
-    Args:
+    Argumentos:
         component_name: Nome do componente
             - "fastapi"
             - "kafka"

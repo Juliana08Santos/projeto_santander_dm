@@ -80,13 +80,13 @@ def retry_with_backoff(
                             f"{func.__name__} failed after {max_attempts} attempts",
                             exc_info=True
                         )
-                        # Call fallback if provided
+                        # Chama fallback se fornecido
                         if fallback:
                             logger.info(f"Calling fallback for {func.__name__}")
                             return fallback(*args, **kwargs)
                         raise
                     
-                    # Calculate delay with exponential backoff
+                    # Calcula atraso com backoff exponencial
                     delay = min(
                         initial_delay * (exponential_base ** (attempt - 1)),
                         max_delay
@@ -98,7 +98,7 @@ def retry_with_backoff(
                     )
                     time.sleep(delay)
             
-            # Should never reach here, but safety net
+            # Nunca deveria chegar aqui, mas é uma rede de segurança
             if last_exception:
                 raise last_exception
         
@@ -151,11 +151,11 @@ class CircuitBreaker:
     def __call__(self, func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            # Check if circuit should transition states
+            # Verifica se o circuito deve transicionar de estado
             self._check_state_transition()
             
             if self.state == CircuitState.OPEN:
-                # Fail fast without calling function
+                # Falha rápido sem chamar a função
                 raise Exception(
                     f"Circuit breaker OPEN for {func.__name__}. "
                     f"Service unavailable. Retry after {self.recovery_timeout}s"
@@ -173,35 +173,35 @@ class CircuitBreaker:
         return wrapper
     
     def _check_state_transition(self):
-        """Check if circuit should change state based on time and failures."""
+        """Verifica se o circuito deve mudar de estado baseado no tempo e falhas."""
         now = time.time()
         
         if self.state == CircuitState.OPEN:
-            # Check if recovery timeout elapsed
+            # Verifica se o timeout de recuperação passou
             if self.last_failure_time and (now - self.last_failure_time) >= self.recovery_timeout:
                 logger.info("Circuit breaker transitioning to HALF_OPEN (testing recovery)")
                 self.state = CircuitState.HALF_OPEN
                 self.failure_count = 0
         
         elif self.state == CircuitState.CLOSED:
-            # Reset failure count if time window passed
+            # Reseta contador de falhas se a janela de tempo passou
             if self.last_failure_time and (now - self.last_failure_time) > self.time_window:
                 self.failure_count = 0
     
     def _on_success(self):
-        """Handle successful function execution."""
+        """Trata execução bem-sucedida da função."""
         if self.state == CircuitState.HALF_OPEN:
             logger.info("Circuit breaker HALF_OPEN → CLOSED (service recovered)")
             self.state = CircuitState.CLOSED
             self.failure_count = 0
     
     def _on_failure(self):
-        """Handle failed function execution."""
+        """Trata execução falhada da função."""
         self.failure_count += 1
         self.last_failure_time = time.time()
         
         if self.state == CircuitState.HALF_OPEN:
-            # Single failure in HALF_OPEN reopens circuit
+            # Falha única em HALF_OPEN reabre o circuito
             logger.warning("Circuit breaker HALF_OPEN → OPEN (service still down)")
             self.state = CircuitState.OPEN
         
@@ -238,7 +238,7 @@ def timeout(seconds: float):
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            # Unix-based systems can use signals
+            # Sistemas baseados em Unix podem usar signals
             if platform.system() != 'Windows':
                 def timeout_handler(signum, frame):
                     raise TimeoutError(f"{func.__name__} exceeded {seconds}s timeout")
@@ -255,7 +255,7 @@ def timeout(seconds: float):
                 return result
             
             else:
-                # Windows: use threading (less reliable but works)
+                # Windows: usa threading (menos confiável mas funciona)
                 import threading
                 
                 result = [None]

@@ -223,9 +223,9 @@ if __name__ == "__main__":
     # Criar e iniciar producer
     producer = StockDataProducer(
         tickers=TICKERS,
-        kafka_bootstrap_servers='localhost:9092',
-        topic='stock-prices',
-        interval_seconds=10
+        servidores_kafka='localhost:9092',
+        topico='stock-prices',
+        intervalo_segundos=10
     )
     
     print("\n" + "="*70)

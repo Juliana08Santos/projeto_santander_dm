@@ -18,12 +18,15 @@ from typing import List, Dict, Any, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import pandas as pd
-import yf finance as yf
+import yfinance as yf
 from dataclasses import dataclass
 
 from src.config.batch_config import BatchConfig
 from src.utils.logger import get_logger
 from src.utils.resilience import retry_with_backoff
+
+# Integração MinIO
+from src.pipeline.minio_client import MinIOClient
 
 # Observabilidade: Tracing Distribuído
 from src.observability import trace_function, get_tracer, add_span_attributes
@@ -78,7 +81,7 @@ class CheckpointManager:
         })
     
     def load_checkpoint(self, ticker: str) -> Optional[datetime]:
-        """Carregar último checkpoint"""
+        """Último checkpoint"""
         import json
         
         if not self.checkpoint_file.exists():
@@ -109,7 +112,7 @@ class BatchExtractor:
         self.checkpoint_manager = CheckpointManager(config) if config.enable_checkpoint else None
     
     @trace_function(operation_name="batch.extract_ticker")
-    @retry_with_backoff(max_attempts=3, base_delay=2.0)
+    @retry_with_backoff(max_attempts=3, initial_delay=2.0)
     def extract_ticker_data(
         self, 
         ticker: str, 
@@ -134,7 +137,7 @@ class BatchExtractor:
         })
         
         try:
-            # Download data usando yfinance
+            # Download de dados usando yfinance
             data = yf.download(
                 ticker,
                 start=start_date,
@@ -147,20 +150,20 @@ class BatchExtractor:
                 logger.warning(f"No data returned for {ticker}")
                 return pd.DataFrame()
             
-            # Flatten multi-index if present
+            # Achatar multi-index se presente
             if isinstance(data.columns, pd.MultiIndex):
                 data.columns = data.columns.get_level_values(0)
             
-            # Reset index to make Date a column
+            # Resetar índice para fazer Date uma coluna
             data = data.reset_index()
             
-            # Add ticker column
+            # Adicionar coluna ticker
             data['ticker'] = ticker
             
-            # Rename columns to lowercase
+            # Renomear colunas para minúsculas
             data.columns = [col.lower().replace(' ', '_') for col in data.columns]
             
-            # Add metadata
+            # Adicionar metadados
             data['extraction_timestamp'] = datetime.now()
             data['source'] = 'yahoo_finance_batch'
             
@@ -184,7 +187,7 @@ class BatchExtractor:
         
         # Usar ThreadPoolExecutor para paralelização
         with ThreadPoolExecutor(max_workers=self.config.parallel_workers) as executor:
-            # Submit tasks
+            # Submeter tarefas
             future_to_ticker = {
                 executor.submit(
                     self.extract_ticker_data,
@@ -195,14 +198,14 @@ class BatchExtractor:
                 for ticker in self.config.tickers
             }
             
-            # Collect results
+            # Coletar resultados
             for future in as_completed(future_to_ticker):
                 ticker = future_to_ticker[future]
                 try:
                     data = future.result()
                     results[ticker] = data
                     
-                    # Save checkpoint if enabled
+                    # Salvar checkpoint se habilitado
                     if self.checkpoint_manager and not data.empty:
                         last_date = pd.to_datetime(data['date']).max()
                         self.checkpoint_manager.save_checkpoint(ticker, last_date)
@@ -235,6 +238,12 @@ class BatchTransformer:
         
         logger.info(f"Transforming {len(data)} records")
         
+        # Reset index para evitar problemas com índices duplicados
+        data = data.reset_index(drop=True)
+        
+        # Debug: verificar estrutura
+        logger.debug(f"DataFrame shape: {data.shape}, columns: {list(data.columns)}")
+        
         # 1. Data quality: remover duplicatas
         data = data.drop_duplicates(subset=['ticker', 'date'])
         
@@ -242,10 +251,26 @@ class BatchTransformer:
         critical_cols = ['open', 'high', 'low', 'close', 'volume']
         data = data.dropna(subset=critical_cols)
         
+        # Garantir que high, low são Series (não DataFrames)
+        if isinstance(data['high'], pd.DataFrame):
+            data = data.loc[:, ~data.columns.duplicated()]
+        
         # 3. Feature engineering: adicionar métricas
-        data['daily_return'] = data.groupby('ticker')['close'].pct_change()
-        data['price_range'] = data['high'] - data['low']
-        data['avg_price'] = (data['open'] + data['close']) / 2
+        # Para pct_change funcionar, precisamos garantir que há dados suficientes
+        if len(data) > 1:
+            data['daily_return'] = data.groupby('ticker', group_keys=False)['close'].transform(lambda x: x.pct_change())
+        else:
+            data['daily_return'] = 0.0
+        
+        # Calcular price_range e avg_price de forma robusta
+        try:
+            data['price_range'] = data['high'].values - data['low'].values
+            data['avg_price'] = (data['open'].values + data['close'].values) / 2
+        except Exception as e:
+            logger.error(f"Error calculating metrics: {e}. Using fallback method.")
+            # Fallback: iterar por linhas
+            data['price_range'] = [row['high'] - row['low'] for _, row in data.iterrows()]
+            data['avg_price'] = [(row['open'] + row['close']) / 2 for _, row in data.iterrows()]
         
         # 4. Ordenar por data
         data = data.sort_values(['ticker', 'date'])
@@ -264,6 +289,39 @@ class BatchLoader:
     
     def __init__(self, config: BatchConfig):
         self.config = config
+        
+        # Inicializar cliente MinIO
+        self.minio_client = None
+        try:
+            # Use Docker DNS resolution if running in container
+            from src.config.settings import MinIOConfig
+            minio_config = MinIOConfig()
+            
+            # Override endpoint for Docker environment
+            if not minio_config.ENDPOINT.startswith('localhost'):
+                # Já configurado corretamente
+                pass
+            else:
+                # Running in Docker, use container name
+                import socket
+                hostname = socket.gethostname()
+                if 'airflow' in hostname or 'docker' in hostname:
+                    minio_config.ENDPOINT = 'minio:9000'
+            
+            self.minio_client = MinIOClient(config=minio_config)
+            self.minio_client.connect()
+            
+            # Ensure buckets exist
+            self.minio_client.ensure_buckets({
+                'bronze': 'santander-bronze',
+                'silver': 'santander-silver',
+                'gold': 'santander-gold'
+            }, enable_versioning=False)
+            
+            logger.info("MinIO client initialized successfully")
+        except Exception as e:
+            logger.warning(f"MinIO not available: {e}. Saving only to local filesystem.")
+            self.minio_client = None
     
     def load_to_bronze(self, ticker: str, data: pd.DataFrame) -> Path:
         """
@@ -289,8 +347,24 @@ class BatchLoader:
         file_path = bronze_path / f"dt={date_str}" / f"{ticker}_batch.parquet"
         file_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Save as Parquet
+        # Save as Parquet (local)
         data.to_parquet(file_path, compression='snappy', index=False)
+        
+        # Upload to MinIO
+        if self.minio_client:
+            try:
+                minio_path = f"bronze/dt={date_str}/{ticker}_batch.parquet"
+                with open(file_path, 'rb') as f:
+                    self.minio_client.client.put_object(
+                        'santander-bronze',
+                        minio_path,
+                        f,
+                        file_path.stat().st_size,
+                        content_type='application/octet-stream'
+                    )
+                logger.info(f"Uploaded to MinIO: s3://santander-bronze/{minio_path}")
+            except Exception as e:
+                logger.error(f"Failed to upload to MinIO: {e}")
         
         logger.info(f"Loaded {len(data)} records to Bronze", extra={
             'ticker': ticker,
@@ -323,8 +397,24 @@ class BatchLoader:
         file_path = silver_path / f"dt={date_str}" / f"{ticker}_batch.parquet"
         file_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Save as Parquet
+        # Save as Parquet (local)
         data.to_parquet(file_path, compression='snappy', index=False)
+        
+        # Upload to MinIO
+        if self.minio_client:
+            try:
+                minio_path = f"silver/dt={date_str}/{ticker}_batch.parquet"
+                with open(file_path, 'rb') as f:
+                    self.minio_client.client.put_object(
+                        'santander-silver',
+                        minio_path,
+                        f,
+                        file_path.stat().st_size,
+                        content_type='application/octet-stream'
+                    )
+                logger.info(f"Uploaded to MinIO: s3://santander-silver/{minio_path}")
+            except Exception as e:
+                logger.error(f"Failed to upload to MinIO: {e}")
         
         logger.info(f"Loaded {len(data)} records to Silver", extra={
             'ticker': ticker,

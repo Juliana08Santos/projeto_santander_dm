@@ -25,7 +25,23 @@ Exemplos:
 from functools import wraps
 from typing import Callable, List, Optional, Any
 import logging
-from flask import request, g, abort
+try:
+    from flask import request, g, abort
+except ImportError:
+    # Flask não instalado, usar HTTPException
+    request = None
+    g = None
+    abort = None
+try:
+    from fastapi import HTTPException
+except ImportError:
+    # Definir HTTPException local se FastAPI não instalado
+    class HTTPException(Exception):
+        def __init__(self, status_code: int, detail: str):
+            self.status_code = status_code
+            self.detail = detail
+            super().__init__(detail)
+
 from src.security.rbac_manager import RBACManager, Permission, User
 from src.security.audit_logger import AuditLogger
 
@@ -41,7 +57,7 @@ def init_security(audit_database_url: str):
     """
     Inicializa os componentes de segurança (chamar no startup do app).
     
-    Args:
+    Argumentos:
         audit_database_url: URL PostgreSQL para audit logs
         
     Exemplos:
@@ -55,6 +71,36 @@ def init_security(audit_database_url: str):
     logger.info("Componentes de segurança inicializados")
 
 
+def get_audit_logger() -> Optional[AuditLogger]:
+    """
+    Retorna a instância global do AuditLogger.
+    
+    Retorna:
+        AuditLogger instance ou None se não inicializado
+        
+    Exemplos:
+        >>> audit = get_audit_logger()
+        >>> if audit:
+        ...     audit.log(user_id="123", action="read", resource="data")
+    """
+    return _audit_logger
+
+
+def get_rbac_manager() -> Optional[RBACManager]:
+    """
+    Retorna a instância global do RBACManager.
+    
+    Retorna:
+        RBACManager instance ou None se não inicializado
+        
+    Exemplos:
+        >>> rbac = get_rbac_manager()
+        >>> if rbac:
+        ...     has_perm = rbac.has_permission(user, Permission.READ_SILVER)
+    """
+    return _rbac_manager
+
+
 def require_permission(permission: str) -> Callable:
     """
     Decorator para proteger funções com verificação de permissão RBAC.
@@ -64,13 +110,13 @@ def require_permission(permission: str) -> Callable:
     
     Registra automaticamente a tentativa no audit log.
     
-    Args:
+    Argumentos:
         permission: Nome da permissão (ex: "read_silver", "delete_data")
         
-    Returns:
+    Retorna:
         Decorator function
         
-    Raises:
+    Lanca:
         HTTPException: 403 Forbidden se usuário não tem permissão
         
     Exemplos:
@@ -88,30 +134,52 @@ def require_permission(permission: str) -> Callable:
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs) -> Any:
-            # Obter usuário do contexto (Flask/FastAPI injetam em g ou request.state)
-            user = getattr(g, "current_user", None)
+            # Obter usuário: 1. De kwargs (testes), 2. De g (Flask), 3. Falhar
+            user = kwargs.get('user', None)
+            if user is None and g is not None:
+                user = getattr(g, "current_user", None)
             
             if user is None:
                 logger.error("Usuário não autenticado tentou acessar função protegida")
-                abort(401, "Autenticação necessária")
+                if abort is not None:
+                    abort(401, "Autenticação necessária")
+                else:
+                    raise HTTPException(status_code=401, detail="Autenticação necessária")
             
-            # Converter string → Enum
-            try:
-                perm_enum = Permission[permission.upper()]
-            except KeyError:
-                logger.error(f"Permissão inválida: {permission}")
-                abort(500, f"Permissão inválida: {permission}")
+            # Converterer string → Enum (se necessário)
+            if isinstance(permission, Permission):
+                perm_enum = permission
+            elif isinstance(permission, str):
+                try:
+                    perm_enum = Permission[permission.upper()]
+                except KeyError:
+                    logger.error(f"Permissão inválida: {permission}")
+                    if abort is not None:
+                        abort(500, f"Permissão inválida: {permission}")
+                    else:
+                        raise HTTPException(status_code=500, detail=f"Permissão inválida: {permission}")
+            else:
+                logger.error(f"Tipo de permissão inválido: {type(permission)}")
+                if abort is not None:
+                    abort(500, "Tipo de permissão inválido")
+                else:
+                    raise HTTPException(status_code=500, detail="Tipo de permissão inválido")
             
             # Verificar permissão
-            if _rbac_manager is None:
+            rbac_manager = get_rbac_manager()
+            if rbac_manager is None:
                 logger.error("RBACManager não inicializado. Chame init_security() primeiro")
-                abort(500, "Sistema de segurança não configurado")
+                if abort is not None:
+                    abort(500, "Sistema de segurança não configurado")
+                else:
+                    raise HTTPException(status_code=500, detail="Sistema de segurança não configurado")
             
-            has_permission = _rbac_manager.check_permission(user, perm_enum)
+            has_permission = rbac_manager.check_permission(user, perm_enum)
             
             # Registrar no audit log
-            if _audit_logger is not None:
-                _audit_logger.log(
+            audit_logger = get_audit_logger()
+            if audit_logger is not None:
+                audit_logger.log(
                     user_id=user.id,
                     username=user.username,
                     action=func.__name__.upper(),
@@ -128,7 +196,13 @@ def require_permission(permission: str) -> Callable:
                     f"Acesso negado: user={user.username}, "
                     f"permission={permission}, function={func.__name__}"
                 )
-                abort(403, f"Acesso negado. Permissão necessária: {permission}")
+                if abort is not None:
+                    abort(403, f"Acesso negado. Permissão necessária: {permission}")
+                else:
+                    raise HTTPException(
+                        status_code=403, 
+                        detail=f"Acesso negado. Permissão necessária: {permission}"
+                    )
             
             # Executar função
             logger.info(f"Acesso autorizado: {user.username} → {func.__name__}")
@@ -144,10 +218,10 @@ def require_any_permission(*permissions: str) -> Callable:
     
     Útil quando múltiplas permissões podem dar acesso à mesma função.
     
-    Args:
+    Argumentos:
         *permissions: Nomes das permissões aceitas
         
-    Returns:
+    Retorna:
         Decorator function
         
     Exemplos:
@@ -159,29 +233,45 @@ def require_any_permission(*permissions: str) -> Callable:
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs) -> Any:
-            user = getattr(g, "current_user", None)
+            # Extrair usuario de kwargs (testes) ou g (Flask)
+            user = kwargs.get('user', None)
+            if user is None and g is not None:
+                user = getattr(g, "current_user", None)
             
             if user is None:
-                abort(401, "Autenticação necessária")
+                if abort is not None:
+                    abort(401, "Autenticação necessária")
+                else:
+                    raise HTTPException(status_code=401, detail="Autenticação necessária")
             
-            # Converter strings → Enums
+            # Converterer strings/enums → Enums
             perm_enums = []
             for perm in permissions:
                 try:
-                    perm_enums.append(Permission[perm.upper()])
+                    if isinstance(perm, Permission):
+                        perm_enums.append(perm)
+                    elif isinstance(perm, str):
+                        perm_enums.append(Permission[perm.upper()])
+                    else:
+                        raise HTTPException(status_code=500, detail=f"Tipo de permissão inválido: {type(perm)}")
                 except KeyError:
                     logger.error(f"Permissão inválida: {perm}")
-                    abort(500, f"Permissão inválida: {perm}")
+                    if abort is not None:
+                        abort(500, f"Permissão inválida: {perm}")
+                    else:
+                        raise HTTPException(status_code=500, detail=f"Permissão inválida: {perm}")
             
             # Verificar se tem QUALQUER permissão
-            if _rbac_manager is None:
-                abort(500, "Sistema de segurança não configurado")
+            rbac_manager = get_rbac_manager()
+            if rbac_manager is None:
+                raise HTTPException(status_code=500, detail="Sistema de segurança não configurado")
             
-            has_any = _rbac_manager.has_any_permission(user, perm_enums)
+            has_any = rbac_manager.has_any_permission(user, perm_enums)
             
             # Audit log
-            if _audit_logger is not None:
-                _audit_logger.log(
+            audit_logger = get_audit_logger()
+            if audit_logger is not None:
+                audit_logger.log(
                     user_id=user.id,
                     username=user.username,
                     action=func.__name__.upper(),
@@ -195,7 +285,10 @@ def require_any_permission(*permissions: str) -> Callable:
                 logger.warning(
                     f"Acesso negado: {user.username} needs one of {permissions}"
                 )
-                abort(403, f"Acesso negado. Requer uma das permissões: {', '.join(permissions)}")
+                if abort is not None:
+                    abort(403, f"Acesso negado. Requer uma das permissões: {', '.join(permissions)}")
+                else:
+                    raise HTTPException(status_code=403, detail=f"Acesso negado. Requer uma das permissões: {', '.join(str(p) for p in permissions)}")
             
             return func(*args, **kwargs)
         
@@ -210,11 +303,11 @@ def audit_action(action: str, resource: Optional[str] = None) -> Callable:
     Útil para auditar operações que não precisam de controle de acesso
     mas devem ser rastreadas para compliance.
     
-    Args:
+    Argumentos:
         action: Tipo de ação (ex: "LOGIN", "EXPORT_REPORT")
         resource: Recurso acessado (opcional, usa nome da função se omitido)
         
-    Returns:
+    Retorna:
         Decorator function
         
     Exemplos:
@@ -226,7 +319,10 @@ def audit_action(action: str, resource: Optional[str] = None) -> Callable:
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs) -> Any:
-            user = getattr(g, "current_user", None)
+            # Extrair usuario de kwargs (testes) ou g (Flask)
+            user = kwargs.get('user', None)
+            if user is None and g is not None:
+                user = getattr(g, "current_user", None)
             
             # Se não tem usuário, não audita (pode ser função pública)
             if user is None:
@@ -246,8 +342,9 @@ def audit_action(action: str, resource: Optional[str] = None) -> Callable:
                 raise  # Re-raise exception após logar
             finally:
                 # Registrar no audit log
-                if _audit_logger is not None:
-                    _audit_logger.log(
+                audit_logger = get_audit_logger()
+                if audit_logger is not None:
+                    audit_logger.log(
                         user_id=user.id,
                         username=user.username,
                         action=action.upper(),

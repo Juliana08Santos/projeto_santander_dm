@@ -40,7 +40,7 @@ class DataQualityChecker:
                  quality_threshold: float = 0.95,
                  enable_alerts: bool = True):
         """
-        Args:
+        Argumentos:
             project_root: Raiz do projeto
             quality_threshold: Limite mínimo de qualidade (0-1)
             enable_alerts: Habilitar alertas quando qualidade < threshold
@@ -72,11 +72,11 @@ class DataQualityChecker:
         """
         Valida completude dos dados (ausência de nulos)
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             critical_columns: Colunas críticas que não podem ter nulos
         
-        Returns:
+        Retorna:
             Dict com métricas de completude
         """
         if critical_columns is None:
@@ -115,11 +115,11 @@ class DataQualityChecker:
         """
         Valida unicidade de colunas específicas
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             unique_columns: Colunas que devem ter valores únicos
         
-        Returns:
+        Retorna:
             Dict com métricas de unicidade
         """
         results = {}
@@ -161,7 +161,7 @@ class DataQualityChecker:
         """
         Valida se valores estão dentro de ranges esperados
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             range_rules: {
                 'column_name': {
@@ -171,7 +171,7 @@ class DataQualityChecker:
                 }
             }
         
-        Returns:
+        Retorna:
             Dict com métricas de range
         """
         results = {}
@@ -227,12 +227,12 @@ class DataQualityChecker:
         """
         Valida se dados são recentes (freshness)
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             timestamp_column: Nome da coluna de timestamp
             max_age_hours: Idade máxima permitida em horas
         
-        Returns:
+        Retorna:
             Dict com métricas de freshness
         """
         if timestamp_column not in df.columns:
@@ -244,7 +244,7 @@ class DataQualityChecker:
             }
         
         try:
-            # Converte para datetime se necessário
+            # Convertere para datetime se necessário
             if df[timestamp_column].dtype == 'object':
                 df[timestamp_column] = pd.to_datetime(df[timestamp_column])
             
@@ -292,11 +292,11 @@ class DataQualityChecker:
         """
         Valida se schema do DataFrame corresponde ao esperado
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             expected_schema: {'column_name': 'expected_dtype'}
         
-        Returns:
+        Retorna:
             Dict com métricas de schema
         """
         results = {}
@@ -344,12 +344,12 @@ class DataQualityChecker:
         """
         Executa todas as validações de qualidade com progresso a cada 15min
         
-        Args:
+        Argumentos:
             df: DataFrame para validar
             layer: Camada (bronze/silver/gold)
             config: Configuração de validações específicas
         
-        Returns:
+        Retorna:
             Dict com resultados completos
         """
         print(f"\n Iniciando validações de qualidade - Layer: {layer.upper()}")
@@ -406,7 +406,7 @@ class DataQualityChecker:
                 config.get('max_age_hours', 24)
             )
         
-        # 5. Schema
+        # 5. esquema
         tracker.update("Validando schema (estrutura)")
         if 'expected_schema' in config:
             results['validations']['schema'] = self.validate_schema(
@@ -524,7 +524,7 @@ class DataQualityChecker:
             "[OK] QUALITY PASS" if results['passed'] else "[ERRO] QUALITY FAIL",
             "</span></p></div>",
             
-            # Dataset Info
+            # Dataset informacao
             "<h2> Dataset Information</h2>",
             "<table>",
             f"<tr><td><b>Rows</b></td><td>{results['dataset_info']['rows']:,}</td></tr>",

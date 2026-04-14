@@ -31,7 +31,7 @@ import jwt
 import os
 import logging
 
-# Logger estruturado
+# Registrarger estruturado
 logger = logging.getLogger(__name__)
 
 # Configurações JWT (via environment variables)
@@ -61,7 +61,7 @@ class JWTHandler:
         """
         Inicializa JWTHandler.
         
-        Args:
+        Argumentos:
             secret_key: Chave secreta para assinar tokens (MUDE EM PRODUÇÃO!)
             algorithm: Algoritmo de assinatura (HS256, RS256, etc)
             expiration_minutes: Tempo de expiração dos tokens
@@ -70,7 +70,7 @@ class JWTHandler:
         self.algorithm = algorithm
         self.expiration_minutes = expiration_minutes
         
-        # Warning se usando secret key padrão
+        # aviso se usando secret chave padrão
         if secret_key == "your-secret-key-change-in-production":
             logger.warning(
                 "ATENCAO: Usando secret key padrao. Defina JWT_SECRET_KEY em producao."
@@ -84,11 +84,11 @@ class JWTHandler:
         """
         Cria um token JWT assinado.
         
-        Args:
+        Argumentos:
             payload: Dados a serem incluídos no token (ex: user_id, role)
             expires_delta: Tempo até expiração (opcional, usa default se None)
             
-        Returns:
+        Retorna:
             Token JWT assinado (string)
             
         Exemplos:
@@ -126,13 +126,13 @@ class JWTHandler:
         """
         Decodifica e valida um token JWT.
         
-        Args:
+        Argumentos:
             token: Token JWT a ser validado
             
-        Returns:
+        Retorna:
             Payload do token (dicionário)
             
-        Raises:
+        Lanca:
             jwt.ExpiredSignatureError: Token expirado
             jwt.InvalidTokenError: Token inválido
             
@@ -177,14 +177,14 @@ def create_access_token(
     """
     Cria um access token JWT (função helper).
     
-    Args:
+    Argumentos:
         user_id: ID do usuário
         username: Nome do usuário
         role: Role do usuário (admin, data_engineer, analyst, viewer)
         email: Email do usuário (opcional)
         expires_minutes: Tempo até expiração (usa default se None)
         
-    Returns:
+    Retorna:
         Token JWT assinado
         
     Exemplos:
@@ -219,13 +219,13 @@ def decode_access_token(token: str) -> Dict[str, Any]:
     """
     Decodifica e valida access token JWT (função helper).
     
-    Args:
+    Argumentos:
         token: Token JWT a ser validado
         
-    Returns:
+    Retorna:
         Payload do token com user_id, username, role, etc
         
-    Raises:
+    Lanca:
         jwt.ExpiredSignatureError: Token expirado
         jwt.InvalidTokenError: Token inválido
         

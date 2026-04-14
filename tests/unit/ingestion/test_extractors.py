@@ -145,8 +145,9 @@ def test_sql_extractor_full_extraction():
         "price": [30.50, 85.20]
     })
     
-    with patch("pandas.read_sql", return_value=mock_df):
-        extractor = SQLExtractor(config)
+    # Mock o método _extract_full diretamente para evitar complexidade de mockar pd.read_sql com chunksize
+    extractor = SQLExtractor(config)
+    with patch.object(extractor, '_extract_full', return_value=mock_df):
         df = extractor.extract()
         
         assert len(df) == 2

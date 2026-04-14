@@ -1,0 +1,14 @@
+RELATÓRIO - TESTE 100K MENSAGENS
+======================================================================
+
+Data: 2026-02-22 17:14:14
+Mensagens: 100,000
+Duração total: 28.09s
+
+PRODUÇÃO:
+  - Throughput: 12,178 msg/s
+  - Duração: 8.21s
+
+PROCESSAMENTO:
+  - Status: SUCESSO
+  - Duração: 14.84s

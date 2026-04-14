@@ -29,6 +29,40 @@ from src.security.rbac_manager import Role, Permission, User
 # Fixtures
 # ============================================================================
 
+@pytest.fixture(autouse=True)
+def mock_security_components():
+    """Mock global para get_rbac_manager e get_audit_logger"""
+    mock_rbac = Mock()
+    mock_audit = Mock()
+    
+    # RBAC mock com lógica realista baseada em roles
+    def check_permission_side_effect(user, permission):
+        """Simula permissões reais baseadas no role"""
+        if user.role == Role.ADMIN:
+            return True  # Admin tem todas as permissões
+        elif user.role == Role.ANALYST:
+            # Analyst tem apenas read permissions
+            return permission in [Permission.READ_BRONZE, Permission.READ_SILVER, Permission.READ_GOLD]
+        elif user.role == Role.VIEWER:
+            # Viewer tem apenas READ_GOLD
+            return permission == Permission.READ_GOLD
+        return False
+    
+    def has_any_permission_side_effect(user, permissions):
+        """Verifica se user tem QUALQUER uma das permissões"""
+        return any(check_permission_side_effect(user, perm) for perm in permissions)
+    
+    mock_rbac.check_permission.side_effect = check_permission_side_effect
+    mock_rbac.has_any_permission.side_effect = has_any_permission_side_effect
+    
+    # Patch para forçar uso de HTTPException (não abort/werkzeug)
+    with patch('src.security.decorators.get_rbac_manager', return_value=mock_rbac):
+        with patch('src.security.decorators.get_audit_logger', return_value=mock_audit):
+            with patch('src.security.decorators.abort', None):  # Force HTTPException
+                with patch('src.security.decorators.request', None):  # Evita erros de Flask context
+                    yield {'rbac': mock_rbac, 'audit': mock_audit}
+
+
 @pytest.fixture
 def admin_user():
     """Usuário ADMIN"""
@@ -122,7 +156,7 @@ def test_require_permission_logs_attempt(admin_user):
     
     assert call_args["user_id"] == admin_user.id
     assert call_args["username"] == admin_user.username
-    assert "read_silver" in call_args["action"].lower()
+    assert call_args["action"] == "READ_DATA"  # Ação é o nome da função em uppercase
     assert call_args["success"] is True
 
 
@@ -206,7 +240,7 @@ def test_audit_action_logs_success(admin_user):
     mock_audit.log.assert_called_once()
     call_args = mock_audit.log.call_args[1]
     
-    assert call_args["action"] == "test_action"
+    assert call_args["action"] == "TEST_ACTION"  # Ação é convertida para uppercase
     assert call_args["resource"] == "test_resource"
     assert call_args["success"] is True
     assert call_args["error_message"] is None
@@ -252,12 +286,19 @@ def test_audit_action_does_not_block(analyst_user):
 
 def test_init_security():
     """Testa inicialização dos componentes de segurança"""
-    with patch('src.security.decorators.get_rbac_manager') as mock_rbac:
-        with patch('src.security.decorators.get_audit_logger') as mock_audit:
+    # Mock das classes para evitar conexão PostgreSQL real
+    with patch('src.security.decorators.RBACManager') as mock_rbac_class:
+        with patch('src.security.decorators.AuditLogger') as mock_audit_class:
+            mock_rbac_instance = Mock()
+            mock_audit_instance = Mock()
+            mock_rbac_class.return_value = mock_rbac_instance
+            mock_audit_class.return_value = mock_audit_instance
+            
             init_security("postgresql://test")
             
-            mock_rbac.assert_called_once()
-            mock_audit.assert_called_once_with("postgresql://test")
+            # Verificar que as classes foram instanciadas
+            mock_rbac_class.assert_called_once()
+            mock_audit_class.assert_called_once_with("postgresql://test")
 
 
 # ============================================================================
@@ -286,10 +327,13 @@ def test_require_permission_invalid_permission_string():
     
     admin = User("admin", "admin", Role.ADMIN, "admin@test.com", "127.0.0.1")
     
-    # Deve lançar KeyError ao converter string inválida
-    with pytest.raises(KeyError):
+    # Decorator captura KeyError e lança HTTPException 500
+    with pytest.raises(HTTPException) as exc_info:
         with patch('src.security.decorators.get_audit_logger'):
             do_action(user=admin)
+    
+    assert exc_info.value.status_code == 500
+    assert "inválida" in exc_info.value.detail.lower()
 
 
 def test_decorator_preserves_function_metadata(admin_user):

@@ -1,10 +1,60 @@
 global:
   scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'santander-pipeline'
+    environment: 'production'
 
+# ====================
+# ALERTING
+# ====================
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+# ====================
+# RULES (SLAs, Alerts)
+# ====================
+rule_files:
+  - '/etc/prometheus/alerts/*.yml'
+
+# ====================
+# SCRAPE CONFIGS
+# ====================
 scrape_configs:
+  # ===== INFRASTRUCTURE =====
   - job_name: 'kafka'
     static_configs:
       - targets: ['kafka:9092']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'kafka_(.*)'
+        action: keep
+  
   - job_name: 'zookeeper'
     static_configs:
       - targets: ['zookeeper:2181']
+  
+  # ===== PIPELINE METRICS =====
+  - job_name: 'pipeline-app'
+    static_configs:
+      - targets: ['host.docker.internal:8000']  # Seu ObservabilityExporter
+    scrape_interval: 5s  # Mais frequente para pipeline
+    metrics_path: '/metrics'
+    
+  # ===== DATABASE =====
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres:5432']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'pg_(.*)'
+        action: keep
+  
+  # ===== STORAGE =====
+  - job_name: 'minio'
+    metrics_path: /minio/v2/metrics/cluster
+    scheme: http
+    static_configs:
+      - targets: ['minio:9000']

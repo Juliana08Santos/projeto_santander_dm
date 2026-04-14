@@ -43,7 +43,7 @@ def db_engine():
 class TestCompletePipeline:
     """
     Test the complete data pipeline:
-    API → Producer → Kafka → Consumer → Bronze/Silver/Gold → PostgreSQL
+    API -> Producer -> Kafka -> Consumer -> Bronze/Silver/Gold -> PostgreSQL
     """
     
     def test_01_kafka_broker_available(self, kafka_config):
@@ -155,7 +155,7 @@ class TestCompletePipeline:
         # Same input = same hash
         assert DataMasking.hash_cpf(cpf) == hashed_cpf
         
-        print(f"[OK] CPF masked: {cpf} → {hashed_cpf[:16]}...")
+        print(f"[OK] CPF masked: {cpf} -> {hashed_cpf[:16]}...")
     
     def test_07_postgresql_connection(self, db_engine):
         """Step 7: Test PostgreSQL connection"""

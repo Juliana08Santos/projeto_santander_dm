@@ -65,7 +65,7 @@ class MaskingPipeline:
         """
         Inicializa o pipeline de mascaramento.
         
-        Args:
+        Argumentos:
             minio_endpoint: Endpoint do MinIO
             minio_access_key: Access key do MinIO
             minio_secret_key: Secret key do MinIO
@@ -82,7 +82,7 @@ class MaskingPipeline:
             )
             logger.info(f"[OK] Conectado ao MinIO: {minio_endpoint}")
             
-            # Data Masker
+            # dados Masker
             self.masker = DataMasker(salt=masking_salt)
             logger.info("[OK] DataMasker inicializado")
             
@@ -94,10 +94,10 @@ class MaskingPipeline:
         """
         Detecta colunas com dados sensíveis (PII) no DataFrame.
         
-        Args:
+        Argumentos:
             df: DataFrame a ser analisado
         
-        Returns:
+        Retorna:
             Dict {coluna: método_mascaramento}
         """
         detected = {}
@@ -131,18 +131,18 @@ class MaskingPipeline:
         """
         Aplica mascaramento ao DataFrame.
         
-        Args:
+        Argumentos:
             df: DataFrame original
             pii_columns: Dict {coluna: método} para mascaramento manual
             auto_detect: Detectar PII automaticamente
         
-        Returns:
+        Retorna:
             DataFrame mascarado
         """
         df_masked = df.copy()
         masked_count = 0
         
-        # Auto-detecção de PII
+        # automatico-detecção de PII
         if auto_detect:
             detected = self.detect_pii_columns(df)
             if pii_columns:
@@ -186,13 +186,13 @@ class MaskingPipeline:
         """
         Processa dados Bronze aplicando mascaramento para Silver layer.
         
-        Args:
+        Argumentos:
             bronze_bucket: Bucket Bronze
             silver_bucket: Bucket Silver (destino)
             prefix: Prefixo dos objetos
             pii_columns: Colunas PII para mascarar
         
-        Returns:
+        Retorna:
             Número de arquivos processados
         """
         try:
@@ -266,11 +266,11 @@ class MaskingPipeline:
         """
         Gera relatório de mascaramento.
         
-        Args:
+        Argumentos:
             df_original: DataFrame original
             df_masked: DataFrame mascarado
         
-        Returns:
+        Retorna:
             Dict com métricas de mascaramento
         """
         changed_cols = []
@@ -301,7 +301,7 @@ def main():
         # Inicializa pipeline
         pipeline = MaskingPipeline(masking_salt="santander-secret-salt-2026")
         
-        # Processa Bronze → Silver com mascaramento
+        # Processarara Bronze → Silver com mascaramento
         print("\n1⃣ Processando Bronze → Silver (com mascaramento)...")
         processed = pipeline.process_bronze_to_silver(
             bronze_bucket="santander-bronze",

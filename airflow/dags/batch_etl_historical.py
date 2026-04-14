@@ -14,9 +14,12 @@ from airflow.operators.bash import BashOperator
 from airflow.utils.dates import days_ago
 import sys
 from pathlib import Path
+import os
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+# Add project root to path (where src/ folder is located)
+# /opt/airflow/dags/batch_etl_historical.py → /opt/airflow
+project_root = Path(__file__).parent.parent  # 2 níveis acima
+sys.path.insert(0, str(project_root))
 
 from src.ingestion.batch_etl_pipeline import BatchETLPipeline, BatchConfig
 from src.utils.logger import get_logger

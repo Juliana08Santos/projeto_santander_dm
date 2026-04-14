@@ -75,7 +75,7 @@ class ObservabilityMonitor:
     
     def __init__(self, sla_config: Dict[str, Any] = None):
         """
-        Args:
+        Argumentos:
             sla_config: Configuração de SLAs (freshness, completeness, accuracy)
         """
         self.metrics_history: List[PipelineMetrics] = []
@@ -98,14 +98,14 @@ class ObservabilityMonitor:
         """
         Registra execução de extração de uma fonte.
         
-        Args:
+        Argumentos:
             source: Nome da fonte de dados
             start_time: Horário de início
             end_time: Horário de término
             records_ok: Registros processados com sucesso
             records_fail: Registros com falha
             
-        Returns:
+        Retorna:
             Objeto PipelineMetrics com as métricas calculadas
         """
         execution_time = (end_time - start_time).total_seconds()
@@ -130,10 +130,10 @@ class ObservabilityMonitor:
         """
         Calcula score de qualidade dos dados.
         
-        Args:
+        Argumentos:
             df: DataFrame para análise
             
-        Returns:
+        Retorna:
             Dicionário com métricas de qualidade
         """
         if df.empty:
@@ -209,7 +209,7 @@ class ObservabilityMonitor:
         """
         Gera resumo consolidado para dashboard.
         
-        Returns:
+        Retorna:
             Dicionário com métricas agregadas
         """
         if not self.metrics_history:

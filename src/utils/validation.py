@@ -35,12 +35,12 @@ class ValidationResult:
     check_name: str
     passed: bool
     message: str
-    severity: str = "error"  # error, warning, info
+    severity: str = "error"  # erro, aviso, info
     details: Dict = field(default_factory=dict)
     timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
     
     def to_dict(self) -> Dict:
-        """Convert to dict for JSON serialization"""
+        """Converte para dict para serialização JSON"""
         return {
             'check_name': self.check_name,
             'passed': self.passed,
@@ -74,11 +74,11 @@ class DataValidator:
         self.results: List[ValidationResult] = []
         
     def reset(self):
-        """Clear previous validation results"""
+        """Limpa resultados de validação anteriores"""
         self.results = []
     
     def add_result(self, result: ValidationResult):
-        """Add validation result to collection"""
+        """Adiciona resultado de validação à coleção"""
         self.results.append(result)
         
         if result.passed:
@@ -89,15 +89,15 @@ class DataValidator:
             logger.warning(f" {result.check_name}: {result.message}")
     
     def all_passed(self) -> bool:
-        """Check if all validations passed"""
+        """Verifica se todas as validações passaram"""
         return all(r.passed for r in self.results)
     
     def errors_only(self) -> List[ValidationResult]:
-        """Get only failed error-level checks"""
+        """Retorna apenas verificações de nível erro que falharam"""
         return [r for r in self.results if not r.passed and r.severity == "error"]
     
     def summary(self) -> Dict:
-        """Generate summary statistics"""
+        """Gera estatísticas resumidas"""
         total = len(self.results)
         passed = sum(1 for r in self.results if r.passed)
         failed = total - passed
@@ -112,7 +112,7 @@ class DataValidator:
         }
     
     # ========================================
-    # VALIDATION CHECKS
+    # VERIFICAÇÕES DE VALIDAÇÃO
     # ========================================
     
     def check_schema(
@@ -150,13 +150,13 @@ class DataValidator:
                 details={'columns': required_columns}
             )
         
-        # Type checking (if specified)
+        # Verificação de tipo (se especificado)
         if expected_types and result.passed:
             type_mismatches = {}
             for col, expected_type in expected_types.items():
                 if col in df.columns:
                     actual_type = df[col].dtype
-                    # Note: pandas dtype != Python type, need conversion
+                    # Nota: pandas dtype != tipo Python, precisa conversão
                     if not self._types_compatible(actual_type, expected_type):
                         type_mismatches[col] = {
                             'expected': str(expected_type),
@@ -168,7 +168,7 @@ class DataValidator:
                     check_name="schema_validation",
                     passed=False,
                     message=f"Type mismatches found in {len(type_mismatches)} columns",
-                    severity="warning",  # Warning, not error (can be coerced)
+                    severity="warning",  # Aviso, não erro (pode ser convertido)
                     details={'type_mismatches': type_mismatches}
                 )
         
@@ -386,7 +386,7 @@ class DataValidator:
             check_name=f"outlier_check_{column}",
             passed=outlier_count == 0,
             message=f"Found {outlier_count:,} statistical outliers ({outlier_percent:.2f}%)",
-            severity="info",  # Info only, outliers aren't always errors
+            severity="info",  # Apenas informação, outliers nem sempre são erros
             details={
                 'column': column,
                 'method': 'IQR',
@@ -405,11 +405,11 @@ class DataValidator:
         return result
     
     # ========================================
-    # HELPER METHODS
+    # MÉTODOS AUXILIARES
     # ========================================
     
     def _types_compatible(self, actual_dtype, expected_type) -> bool:
-        """Check if pandas dtype is compatible with expected Python type"""
+        """Verifica se pandas dtype é compatível com tipo Python esperado"""
         type_map = {
             int: ['int64', 'int32', 'int16', 'int8'],
             float: ['float64', 'float32'],
@@ -422,7 +422,7 @@ class DataValidator:
     
     
     # ========================================
-    # CONVENIENCE METHODS (LAYER-SPECIFIC)
+    # MÉTODOS DE CONVENIÊNCIA (ESPECÍFICOS POR CAMADA)
     # ========================================
     
     def validate_bronze(self, df: pd.DataFrame) -> Dict:
@@ -458,7 +458,7 @@ class DataValidator:
         self.check_completeness(df, required_cols, max_null_percent=1.0)
         self.check_uniqueness(df, required_cols)
         
-        # Price/volume validation
+        # Validação de preço/volume
         if 'price' in df.columns or any('preco' in c for c in df.columns):
             price_col = 'price' if 'price' in df.columns else [c for c in df.columns if 'preco' in c][0]
             self.check_range(df, price_col, min_value=0.01, max_value=10000.0)
@@ -482,7 +482,7 @@ class DataValidator:
         required_cols = ['ticker']
         self.check_schema(df, required_cols)
         
-        # Volatility should be positive
+        # Volatilidade deve ser positiva
         if 'volatilidade' in df.columns:
             self.check_range(df, 'volatilidade', min_value=0, max_value=500.0)
         

@@ -17,7 +17,7 @@ Architecture:
 - Query caching (Redis integration)
 - Metrics export (Prometheus)
 
-Examples:
+Exemplos:
     >>> client = ClickHouseClient(host='localhost', port=9000, database='santander_dw')
     >>> client.create_schema()
     >>> df = pd.DataFrame({'date': [...], 'ticker_id': [...], 'close': [...]})
@@ -46,7 +46,7 @@ class ClickHouseClient:
     Gerencia conexões, consultas e inserções no ClickHouse.
     Otimizado para queries analíticas (agregações, GROUP BY).
     
-    Attributes:
+    Atributos:
         host: ClickHouse server hostname
         port: Native protocol port (default: 9000)
         database: Database name
@@ -65,7 +65,7 @@ class ClickHouseClient:
         """
         Inicializa cliente ClickHouse.
         
-        Args:
+        Argumentos:
             host: ClickHouse server hostname
             port: Native protocol port
             database: Database name
@@ -79,7 +79,7 @@ class ClickHouseClient:
         self.user = user
         self.password = password
         
-        # Connection settings
+        # Conectarion settings
         self.settings = {
             'max_query_size': 10000000,
             'max_threads': 4,
@@ -87,7 +87,7 @@ class ClickHouseClient:
             **kwargs
         }
         
-        # Initialize connection
+        # Inicializar conexao
         self.client = None
         self._connect()
         
@@ -97,7 +97,7 @@ class ClickHouseClient:
         """
         Estabelece conexão com ClickHouse com retry automático.
         
-        Raises:
+        Lanca:
             ClickHouseError: Se não conseguir conectar após retries
         """
         max_retries = 3
@@ -114,7 +114,7 @@ class ClickHouseClient:
                     settings=self.settings
                 )
                 
-                # Test connection
+                # Testar conexao
                 self.client.execute('SELECT 1')
                 logger.info(f"Connected to ClickHouse ({self.host}:{self.port})")
                 return
@@ -130,11 +130,11 @@ class ClickHouseClient:
         """
         Executa query SQL no ClickHouse.
         
-        Args:
+        Argumentos:
             query: SQL query string
             params: Query parameters (for parameterized queries)
             
-        Returns:
+        Retorna:
             Query result (rows)
             
         Example:
@@ -169,12 +169,12 @@ class ClickHouseClient:
         
         Performance: ~100k rows/second
         
-        Args:
+        Argumentos:
             df: DataFrame com dados a inserir
             table: Nome da tabela destino
             batch_size: Tamanho do lote (rows por batch)
             
-        Returns:
+        Retorna:
             Número de rows inseridas
             
         Example:
@@ -194,26 +194,26 @@ class ClickHouseClient:
             start_time = time.time()
             total_rows = len(df)
             
-            # Convert DataFrame to list of tuples (ClickHouse format)
+            # Converter DataFrame to list of tuples (ClickHouse format)
             data = df.to_dict('records')
             
-            # Get column names
+            # Obter coluna names
             columns = list(df.columns)
             
-            # Insert in batches
+            # Inserir em batches
             for i in range(0, total_rows, batch_size):
                 batch = data[i:i + batch_size]
                 
-                # Build INSERT query
+                # Construir INSERT consulta
                 placeholders = ', '.join(['({})'.format(','.join(['%s'] * len(columns)))] * len(batch))
                 query = f"INSERT INTO {table} ({','.join(columns)}) VALUES "
                 
-                # Flatten batch data
+                # Flatten batch dados
                 values = []
                 for row in batch:
                     values.extend([row[col] for col in columns])
                 
-                # Execute insert
+                # Executar insert
                 self.client.execute(query, values, types_check=True)
                 
                 logger.debug(f"Inserted batch {i//batch_size + 1}: {len(batch)} rows")
@@ -243,12 +243,12 @@ class ClickHouseClient:
         
         Usa materialized view para performance (~10x mais rápido).
         
-        Args:
+        Argumentos:
             ticker_symbol: Código do ticker (ex: 'PETR4.SA')
             start_date: Data inicial (formato: 'YYYY-MM-DD')
             end_date: Data final (formato: 'YYYY-MM-DD')
             
-        Returns:
+        Retorna:
             DataFrame com estatísticas diárias
             
         Example:
@@ -283,7 +283,7 @@ class ClickHouseClient:
         try:
             result = self.execute(query, params)
             
-            # Convert to DataFrame
+            # Converter para DataFrame
             df = pd.DataFrame(
                 result,
                 columns=[
@@ -303,10 +303,10 @@ class ClickHouseClient:
         """
         Busca preços mais recentes de todos os tickers.
         
-        Args:
+        Argumentos:
             limit: Número máximo de tickers a retornar
             
-        Returns:
+        Retorna:
             DataFrame com últimos preços
         """
         query = """
@@ -343,11 +343,11 @@ class ClickHouseClient:
         """
         Retorna performance mensal de um ticker (usando materialized view).
         
-        Args:
+        Argumentos:
             ticker_symbol: Código do ticker
             months: Número de meses para retornar
             
-        Returns:
+        Retorna:
             DataFrame com performance mensal
         """
         query = """
@@ -383,10 +383,10 @@ class ClickHouseClient:
         """
         Retorna os N tickers mais voláteis (usando materialized view).
         
-        Args:
+        Argumentos:
             limit: Número de tickers a retornar
             
-        Returns:
+        Retorna:
             DataFrame com tickers ordenados por volatilidade
         """
         query = """
@@ -419,7 +419,7 @@ class ClickHouseClient:
         """
         Otimiza tabela (OPTIMIZE TABLE - merge parts).
         
-        Args:
+        Argumentos:
             table nome da tabela
         """
         query = f"OPTIMIZE TABLE {table} FINAL"
@@ -430,10 +430,10 @@ class ClickHouseClient:
         """
         Retorna tamanho da tabela (rows, bytes, compressed).
         
-        Args:
+        Argumentos:
             table: Nome da tabela
             
-        Returns:
+        Retorna:
             Dict com estatísticas da tabela
         """
         query = """

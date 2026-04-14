@@ -1,0 +1,105 @@
+groups:
+  - name: pipeline_sla
+    interval: 30s
+    rules:
+      # ===== THROUGHPUT ALERTS =====
+      - alert: LowKafkaThroughput
+        expr: rate(pipeline_kafka_messages_consumed_total[5m]) < 100
+        for: 2m
+        labels:
+          severity: warning
+          component: kafka
+        annotations:
+          summary: "Baixo throughput no Kafka"
+          description: "Consumer processando menos de 100 msg/s nos últimos 5min"
+      
+      # ===== LATENCY ALERTS =====
+      - alert: HighProcessingLatency
+        expr: histogram_quantile(0.95, rate(pipeline_processing_duration_seconds_bucket[5m])) > 60
+        for: 5m
+        labels:
+          severity: warning
+          component: pipeline
+        annotations:
+          summary: "Alta latência no processamento"
+          description: "P95 de latência acima de 60s ({{ $value }}s)"
+      
+      # ===== DATA QUALITY ALERTS =====
+      - alert: LowDataQuality
+        expr: (pipeline_data_quality_score < 0.7) * 100
+        for: 1m
+        labels:
+          severity: critical
+          component: data-quality
+        annotations:
+          summary: "Qualidade de dados abaixo do threshold"
+          description: "Quality score: {{ $value }}% (mínimo: 70%)"
+      
+      # ===== ERROR RATE ALERTS =====
+      - alert: HighErrorRate
+        expr: rate(pipeline_errors_total[5m]) > 10
+        for: 2m
+        labels:
+          severity: critical
+          component: pipeline
+        annotations:
+          summary: "Alta taxa de erros no pipeline"
+          description: "{{ $value }} erros/s nos últimos 5min"
+      
+      # ===== KAFKA LAG ALERTS =====
+      - alert: KafkaConsumerLag
+        expr: kafka_consumer_lag > 10000
+        for: 5m
+        labels:
+          severity: warning
+          component: kafka
+        annotations:
+          summary: "Consumer lag alto"
+          description: "{{ $value }} mensagens em atraso"
+      
+      # ===== STORAGE ALERTS =====
+      - alert: MinIOHighUsage
+        expr: (minio_bucket_usage_total_bytes / minio_bucket_quota_total_bytes) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: "Uso de storage acima de 85%"
+          description: "Bucket {{ $labels.bucket }} com {{ $value }}% utilizado"
+      
+      # ===== PIPELINE HEALTH =====
+      - alert: PipelineDown
+        expr: up{job="pipeline-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: pipeline
+        annotations:
+          summary: "Pipeline application não está respondendo"
+          description: "Serviço de métricas offline há {{ $value }}min"
+
+  - name: sla_violations
+    interval: 1m
+    rules:
+      # SLA: 95% das mensagens processadas em < 30s
+      - alert: SLAViolation_Latency
+        expr: histogram_quantile(0.95, rate(pipeline_processing_duration_seconds_bucket[5m])) > 30
+        for: 10m
+        labels:
+          severity: critical
+          sla: latency
+        annotations:
+          summary: "SLA de latência violado"
+          description: "P95 latência: {{ $value }}s (SLA: 30s)"
+      
+      # SLA: 99.9% de disponibilidade
+      - alert: SLAViolation_Availability
+        expr: (1 - (rate(pipeline_errors_total[1h]) / rate(pipeline_requests_total[1h]))) < 0.999
+        for: 5m
+        labels:
+          severity: critical
+          sla: availability
+        annotations:
+          summary: "SLA de disponibilidade violado"
+          description: "Disponibilidade: {{ $value | humanizePercentage }} (SLA: 99.9%)"

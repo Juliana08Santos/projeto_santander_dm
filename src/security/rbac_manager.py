@@ -74,7 +74,7 @@ class User:
     """
     Modelo de usuário do sistema.
     
-    Attributes:
+    Atributos:
         id: Identificador único do usuário
         username: Nome de usuário para login
         role: Role atribuído ao usuário
@@ -157,14 +157,14 @@ class RBACManager:
         """
         Verifica se o usuário tem uma permissão específica.
         
-        Args:
+        Argumentos:
             user: Usuário a ser verificado
             required_permission: Permissão necessária para a operação
             
-        Returns:
+        Retorna:
             True se o usuário tem a permissão, False caso contrário
             
-        Raises:
+        Lanca:
             ValueError: Se o role do usuário não estiver mapeado
             
         Exemplos:
@@ -182,7 +182,7 @@ class RBACManager:
         user_permissions = self.ROLE_PERMISSIONS[user.role]
         has_permission = required_permission in user_permissions
         
-        # Log para auditoria
+        # Registrar para auditoria
         logger.info(
             f"Permission check: user={user.username}, "
             f"role={user.role.value}, "
@@ -196,10 +196,10 @@ class RBACManager:
         """
         Retorna todas as permissões de um usuário.
         
-        Args:
+        Argumentos:
             user: Usuário a ser consultado
             
-        Returns:
+        Retorna:
             Lista de todas as permissões do usuário
             
         Exemplos:
@@ -221,11 +221,11 @@ class RBACManager:
         
         Útil para validar acesso quando múltiplas permissões são aceitas.
         
-        Args:
+        Argumentos:
             user: Usuário a ser verificado
             permissions: Lista de permissões aceitas
             
-        Returns:
+        Retorna:
             True se o usuário tem pelo menos uma das permissões
             
         Exemplos:
@@ -249,11 +249,11 @@ class RBACManager:
         
         Útil para operações que requerem múltiplas permissões simultaneamente.
         
-        Args:
+        Argumentos:
             user: Usuário a ser verificado
             permissions: Lista de permissões necessárias
             
-        Returns:
+        Retorna:
             True se o usuário tem todas as permissões
             
         Exemplos:
@@ -271,14 +271,14 @@ class RBACManager:
         """
         Verifica se o usuário pode acessar uma camada específica (bronze/silver/gold).
         
-        Args:
+        Argumentos:
             user: Usuário a ser verificado
             layer: Nome da camada ('bronze', 'silver', 'gold')
             
-        Returns:
+        Retorna:
             True se o usuário pode acessar (ler) a camada
             
-        Raises:
+        Lanca:
             ValueError: Se a camada não for válida
             
         Exemplos:
@@ -307,10 +307,10 @@ class RBACManager:
         """
         Retorna lista de camadas que o usuário pode acessar.
         
-        Args:
+        Argumentos:
             user: Usuário a ser consultado
             
-        Returns:
+        Retorna:
             Lista de nomes de camadas acessíveis
             
         Exemplos:
@@ -339,7 +339,7 @@ def get_rbac_manager() -> RBACManager:
     
     Útil para manter consistência em toda a aplicação.
     
-    Returns:
+    Retorna:
         Instância única de RBACManager
         
     Exemplos:

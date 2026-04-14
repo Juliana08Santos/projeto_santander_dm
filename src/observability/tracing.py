@@ -76,13 +76,13 @@ def setup_tracing(
     - Processor: Batch processing para performance
     - Propagator: W3C Trace Context para propagação entre serviços
     
-    Args:
+    Argumentos:
         service_name: Nome do serviço (aparece no Jaeger)
         service_version: Versão do serviço
         jaeger_endpoint: Endpoint do Jaeger OTLP collector
         environment: Ambiente (dev/staging/prod)
     
-    Returns:
+    Retorna:
         TracerProvider configurado
         
     Exemplo:
@@ -112,7 +112,7 @@ def setup_tracing(
         insecure=True  # Para desenvolvimento local
     )
     
-    # Processor: Batch processing para não bloquear operações
+    # Processaror: Batch processando para não bloquear operações
     # Envia spans em lotes (max 512 spans ou a cada 5 segundos)
     span_processor = BatchSpanProcessor(
         otlp_exporter,
@@ -142,10 +142,10 @@ def get_tracer(name: str) -> trace.Tracer:
     - Cada módulo deve ter seu próprio tracer
     - Facilita filtragem no Jaeger UI
     
-    Args:
+    Argumentos:
         name: Nome do tracer (geralmente __name__)
     
-    Returns:
+    Retorna:
         Tracer configurado
         
     Exemplo:
@@ -175,7 +175,7 @@ def trace_function(
     - Adiciona atributos customizados ao span
     - Registra duração da execução
     
-    Args:
+    Argumentos:
         operation_name: Nome da operação (default: nome da função)
         attributes: Atributos adicionais para o span
     
@@ -188,7 +188,7 @@ def trace_function(
         # No Jaeger UI você verá:
         # Span: extract_yahoo_finance
         # Duration: 150ms
-        # Attributes: ticker=PETR4.SA
+        # Atributos: ticker=PETR4.SA
     """
     def decorator(func: Callable) -> Callable:
         @wraps(func)
@@ -239,7 +239,7 @@ def trace_function(
                     span.set_attribute("error.type", type(e).__name__)
                     span.set_attribute("error.message", str(e))
                     
-                    # Re-raise exception
+                    # Re-raise excecao
                     raise
         
         return wrapper
@@ -255,7 +255,7 @@ def trace_async_function(
     
     Similar ao trace_function, mas para async/await.
     
-    Args:
+    Argumentos:
         operation_name: Nome da operação (default: nome da função)
         attributes: Atributos adicionais para o span
     
@@ -317,7 +317,7 @@ def create_span(
     - PRODUCER: Produção de mensagem (Kafka producer)
     - CONSUMER: Consumo de mensagem (Kafka consumer)
     
-    Args:
+    Argumentos:
         tracer: Tracer instance
         operation_name: Nome da operação
         attributes: Atributos do span
@@ -363,7 +363,7 @@ def add_span_attributes(span: trace.Span, attributes: Dict[str, Any]) -> None:
     - batch.size: Número de registros processados
     - error: true/false
     
-    Args:
+    Argumentos:
         span: Span ativo
         attributes: Dicionário de atributos
     
@@ -390,7 +390,7 @@ def get_current_trace_id() -> Optional[str]:
     - Debug (saber qual trace investigar no Jaeger)
     - Métricas (associar métricas com traces)
     
-    Returns:
+    Retorna:
         Trace ID em formato hexadecimal ou None
     
     Exemplo:
@@ -411,7 +411,7 @@ def inject_trace_context(carrier: Dict[str, str]) -> None:
     Usado para propagar trace context entre serviços via HTTP headers,
     Kafka headers, ou qualquer mecanismo de transporte.
     
-    Args:
+    Argumentos:
         carrier: Dicionário que receberá os headers do trace context
     
     Exemplo:
@@ -435,7 +435,7 @@ def extract_trace_context(carrier: Dict[str, str]) -> None:
     
     Usado para continuar um trace iniciado em outro serviço.
     
-    Args:
+    Argumentos:
         carrier: Dicionário contendo os headers do trace context
     
     Exemplo:

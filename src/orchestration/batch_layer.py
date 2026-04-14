@@ -33,7 +33,7 @@ class BatchLayer:
         """
         Inicializar Batch Layer
         
-        Args:
+        Argumentos:
             db_config: Configuração do banco de dados
         """
         self.db_config = db_config or {
@@ -333,12 +333,12 @@ class BatchLayer:
         """
         Obter agregações do batch layer
         
-        Args:
+        Argumentos:
             ticker: Filtrar por ticker (opcional)
             start_date: Data inicial (opcional)
             end_date: Data final (opcional)
         
-        Returns:
+        Retorna:
             DataFrame com agregações
         """
         conn = self._get_connection()
@@ -387,7 +387,7 @@ if __name__ == "__main__":
         result = batch_layer.process_batch(date)
         print(f"✓ Batch processing completed: {result}")
     else:
-        # Process yesterday by default
+        # Processar yesterday by padrao
         yesterday = datetime.now() - timedelta(days=1)
         result = batch_layer.process_batch(yesterday)
         print(f"✓ Batch processing completed: {result}")

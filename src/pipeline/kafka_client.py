@@ -10,14 +10,18 @@ Features:
 """
 import json
 import time
-from typing import List, Dict, Optional, Callable
+from typing import List, Dict, Optional, Callable, Any, Union
 from kafka import KafkaConsumer
-from kafka.errors import NoBrokersAvailable, KafkaError, KafkaTimeoutError
+from kafka.errors import NoBrokersAvailable, KafkaError, KafkaTimeoutError as KafkaTimeoutErr
 
 from src.config.settings import KafkaConfig
 from src.utils import get_logger, retry_with_backoff, CircuitBreaker, timeout
+from src.pipeline.exceptions import (
+    KafkaConnectionError,
+    TimeoutError as PipelineTimeoutError
+)
 
-# Initialize structured logger
+# Inicializar structured logger
 logger = get_logger(__name__)
 
 # Circuit breaker for Kafka connections (opens after 5 failures in 120s)
@@ -39,10 +43,17 @@ class KafkaClient:
     - Supports batch consumption for performance
     
     Example:
+        # Context manager (recomendado - garante cleanup)
+        with KafkaClient() as kafka:
+            result = kafka.consume_messages(max_messages=10000)
+        
+        # Manual (necessita close explícito)
         client = KafkaClient()
-        client.connect()
-        result = client.consume_messages(max_messages=10000)
-        client.close()
+        try:
+            client.connect()
+            result = client.consume_messages(max_messages=10000)
+        finally:
+            client.close()
     """
     
     def __init__(self, config: Optional[KafkaConfig] = None):
@@ -57,6 +68,16 @@ class KafkaClient:
                 'topic': self.config.TOPIC
             }}
         )
+    
+    def __enter__(self):
+        """Context manager entry - conecta automaticamente."""
+        self.connect()
+        return self
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit - garante cleanup de recursos."""
+        self.close()
+        return False  # Propaga exceções
         
     @retry_with_backoff(
         max_attempts=5,
@@ -73,10 +94,10 @@ class KafkaClient:
         Retry pattern: 2s, 4s, 8s, 16s, 32s waits between attempts.
         Circuit breaker opens after 5 failures to prevent wasting time.
         
-        Returns:
+        Retorna:
             KafkaConsumer instance
             
-        Raises:
+        Lanca:
             ConnectionError: When Kafka is not reachable after retries
             TimeoutError: If connection attempt exceeds 30s
         """
@@ -117,23 +138,24 @@ class KafkaClient:
                 extra={'extra_data': {'server': self.config.BOOTSTRAP_SERVERS}},
                 exc_info=True
             )
-            raise ConnectionError(
-                f"Kafka broker não disponível em {self.config.BOOTSTRAP_SERVERS}. "
-                f"Verifique se o container está rodando: docker ps | grep kafka"
+            raise KafkaConnectionError(
+                broker=self.config.BOOTSTRAP_SERVERS,
+                original_error=e
             ) from e
         
-        except KafkaTimeoutError as e:
+        except KafkaTimeoutErr as e:
             logger.error("Kafka connection timeout", exc_info=True)
-            raise TimeoutError(
-                f"Timeout ao conectar ao Kafka ({self.config.BOOTSTRAP_SERVERS})"
+            raise PipelineTimeoutError(
+                operation=f"Kafka connection to {self.config.BOOTSTRAP_SERVERS}",
+                timeout_seconds=30.0
             ) from e
     
     def consume_messages(
         self,
-        callback: Optional[Callable] = None,
+        callback: Optional[Callable[[Dict[str, Any]], None]] = None,
         max_messages: Optional[int] = None,
         batch_size: int = 1000
-    ) -> Dict:
+    ) -> Dict[str, Union[List[Dict[str, Any]], int, float]]:
         """
         Consume messages from Kafka with batching and progress tracking.
         
@@ -142,21 +164,39 @@ class KafkaClient:
         - Optional max_messages limit for bounded consumption
         - Progress logging every batch_size records
         
-        Args:
+        Argumentos:
             callback: Function to call for each message (e.g., metrics recording)
             max_messages: Maximum messages to consume (None = all available)
             batch_size: Progress log frequency
             
-        Returns:
+        Retorna:
             Dict with keys: messages, count, duration, bytes_consumed
             
-        Raises:
+        Lanca:
             RuntimeError: If consumer not connected
+            ValueError: If invalid parameters
             KafkaError: On consumption errors
         """
+        # Validar conexão
         if not self.consumer or not self._is_connected:
             raise RuntimeError(
                 "Consumer não conectado. Execute connect() primeiro."
+            )
+        
+        # Validar parâmetros
+        if max_messages is not None and max_messages <= 0:
+            raise ValueError(
+                f"max_messages deve ser > 0, recebido: {max_messages}"
+            )
+        
+        if batch_size <= 0:
+            raise ValueError(
+                f"batch_size deve ser > 0, recebido: {batch_size}"
+            )
+        
+        if callback is not None and not callable(callback):
+            raise TypeError(
+                f"callback deve ser callable, recebido: {type(callback).__name__}"
             )
         
         logger.info(
@@ -195,7 +235,7 @@ class KafkaClient:
                         }}
                     )
                 
-                # Stop if max_messages reached
+                # Parar if max_messages reached
                 if max_messages and count >= max_messages:
                     logger.info(f"Reached max_messages limit: {max_messages:,}")
                     break
@@ -235,7 +275,7 @@ class KafkaClient:
         
         Useful for readiness probes in Kubernetes deployments.
         
-        Returns:
+        Retorna:
             True if connected and can list topics, False otherwise
         """
         try:
@@ -256,14 +296,31 @@ class KafkaClient:
         
         Commits offsets and releases resources properly.
         Important for avoiding message reprocessing on restart.
+        
+        Safe to call multiple times (idempotent).
         """
         if self.consumer:
             try:
-                logger.info("Closing Kafka consumer")
-                self.consumer.close()
+                logger.info(
+                    "Closing Kafka consumer",
+                    extra={'extra_data': {'correlation_id': getattr(self, 'correlation_id', None)}}
+                )
+                # Commit offsets antes de fechar (evita reprocessamento)
+                try:
+                    self.consumer.commit()
+                    logger.debug("Offsets committed successfully")
+                except Exception as commit_error:
+                    logger.warning(f"Failed to commit offsets: {commit_error}")
+                
+                self.consumer.close(autocommit=False)
                 self._is_connected = False
                 logger.info("Kafka consumer closed successfully")
             except Exception as e:
-                logger.error("Error closing Kafka consumer", exc_info=True)
+                logger.error(
+                    "Error closing Kafka consumer",
+                    extra={'extra_data': {'error': str(e)}},
+                    exc_info=True
+                )
             finally:
                 self.consumer = None
+                self._is_connected = False

@@ -45,7 +45,7 @@
         "for": "5m",
         "frequency": "1m",
         "handler": 1,
-        "message": "⚠️ ALERTA CRÍTICO: Qualidade de dados abaixo de 95% no pipeline Santander. Verificar fontes de dados e transformações.",
+        "message": "  ALERTA CRÍTICO: Qualidade de dados abaixo de 95% no pipeline Santander. Verificar fontes de dados e transformações.",
         "name": "Qualidade de Dados < 95%",
         "noDataState": "no_data",
         "notifications": []
@@ -132,7 +132,7 @@
         "for": "3m",
         "frequency": "1m",
         "handler": 1,
-        "message": "⚠️ ALERTA: Kafka Consumer Lag alto (>1000 msgs). Pipeline está lento ou consumidor com problema.",
+        "message": "  ALERTA: Kafka Consumer Lag alto (>1000 msgs). Pipeline está lento ou consumidor com problema.",
         "name": "Kafka Consumer Lag Alto",
         "noDataState": "no_data",
         "notifications": []

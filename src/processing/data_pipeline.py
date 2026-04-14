@@ -117,7 +117,7 @@ class DataPipeline:
             logger.error(f"{source_name}: DataFrame vazio após validação")
             return False
         
-        # Log de validação
+        # Registrar de validação
         if issues:
             logger.warning(f"{source_name}: Problemas detectados - {'; '.join(issues)}")
         else:
@@ -129,12 +129,12 @@ class DataPipeline:
         """
         Remove duplicatas mantendo o registro mais recente.
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas
             source_name: Nome da fonte
             key_cols: Colunas que identificam unicidade
         
-        Returns:
+        Retorna:
             DataFrame deduplicado
         """
         before = len(df)
@@ -143,7 +143,7 @@ class DataPipeline:
         if 'extracted_at' in df.columns:
             df = df.sort_values('extracted_at', ascending=False)
         
-        # Remover duplicatas mantendo o primeiro (mais recente)
+        # Removerrr duplicatas mantendo o primeiro (mais recente)
         df = df.drop_duplicates(subset=key_cols, keep='first')
         
         removed = before - len(df)
@@ -160,7 +160,7 @@ class DataPipeline:
         """
         Salva metadados da execução para auditoria.
         
-        Args:
+        Argumentos:
             source_name: Nome da fonte
             table_name: Nome da tabela
             records: Quantidade de registros processados
@@ -213,13 +213,13 @@ class DataPipeline:
         """
         Salva dados localmente em formato Parquet.
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas
             source_name: Nome da fonte
             table_name: Nome da tabela
             partition_col: Coluna para particionamento (implementado via subpastas)
         
-        Returns:
+        Retorna:
             True se salvo com sucesso
         """
         try:
@@ -261,13 +261,13 @@ class DataPipeline:
         """
         Salva dados no Databricks usando Delta Lake.
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas
             source_name: Nome da fonte
             table_name: Nome da tabela
             partition_col: Coluna para particionamento
         
-        Returns:
+        Retorna:
             True se salvo com sucesso
         """
         try:
@@ -301,15 +301,15 @@ class DataPipeline:
         """
         Padroniza nomes de colunas para Delta Lake.
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas
         
-        Returns:
+        Retorna:
             DataFrame com colunas normalizadas
         """
         df = df.rename(columns={k: v for k, v in COLUMN_MAPPING.items() if k in df.columns})
         
-        # Remove duplicidade 'date'/'data'
+        # Removerr duplicidade 'date'/'dados'
         if 'date' in df.columns and 'data' in df.columns:
             df = df.drop(columns=['data'])
         
@@ -323,11 +323,11 @@ class DataPipeline:
         """
         Converte colunas de data para string (compatível com Delta).
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas
             datetime_cols: Lista de colunas de data
         
-        Returns:
+        Retorna:
             DataFrame com datas como string
         """
         for col in datetime_cols:
@@ -351,14 +351,14 @@ class DataPipeline:
         """
         Normaliza, valida, deduplica e salva dados em Delta Lake.
         
-        Args:
+        Argumentos:
             df: DataFrame Pandas para salvar
             source_name: Nome descritivo (para logs)
             table_name: Nome da tabela/caminho (ex: "yahoo_stocks")
             partition_col: Coluna para particionamento (opcional)
             dedup_keys: Colunas chave para deduplicação (ex: ['ticker', 'date'])
         
-        Returns:
+        Retorna:
             True se salvo com sucesso, False caso contrário
         """
         start_time = datetime.now()

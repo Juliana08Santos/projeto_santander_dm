@@ -58,7 +58,7 @@ class AuditLog(Base):
     
     Retenção: 2 anos (730 dias) conforme Art. 16 da LGPD
     
-    Attributes:
+    Atributos:
         id: ID sequencial único do log
         user_id: ID do usuário que executou a ação
         username: Nome do usuário (para facilitar queries)
@@ -103,6 +103,18 @@ class AuditLog(Base):
     
     def to_dict(self) -> Dict[str, Any]:
         """Converte log para dicionário (útil para APIs)"""
+        # Parse details if it's a JSON string, otherwise keep as-is
+        if self.details:
+            if isinstance(self.details, str):
+                try:
+                    details_parsed = json.loads(self.details)
+                except (json.JSONDecodeError, TypeError):
+                    details_parsed = self.details
+            else:
+                details_parsed = self.details
+        else:
+            details_parsed = None
+            
         return {
             "id": self.id,
             "user_id": self.user_id,
@@ -114,7 +126,7 @@ class AuditLog(Base):
             "user_agent": self.user_agent,
             "success": self.success,
             "error_message": self.error_message,
-            "details": json.loads(self.details) if self.details else None,
+            "details": details_parsed,
         }
 
 
@@ -167,14 +179,19 @@ class AuditLogger:
         """
         self.database_url = database_url
         
+        # Configurar engine baseado no tipo de banco
+        engine_kwargs = {
+            'pool_pre_ping': True,  # Verifica conexão antes de usar
+            'echo': False,  # Não logar SQL queries (alterar para True em debug)
+        }
+        
+        # SQLite não suporta pool_size e max_overflow
+        if not database_url.startswith('sqlite'):
+            engine_kwargs['pool_size'] = 5
+            engine_kwargs['max_overflow'] = 10
+        
         # Criar engine SQLAlchemy
-        self.engine = create_engine(
-            database_url,
-            pool_size=5,
-            max_overflow=10,
-            pool_pre_ping=True,  # Verifica conexão antes de usar
-            echo=False,  # Não logar SQL queries (alterar para True em debug)
-        )
+        self.engine = create_engine(database_url, **engine_kwargs)
         
         # Criar tabelas se não existirem
         Base.metadata.create_all(self.engine)
@@ -331,8 +348,9 @@ class AuditLogger:
             query = query.order_by(AuditLog.timestamp.desc())
             
             logs = query.all()
-        
-        return [log.to_dict() for log in logs]
+            
+            # Converter para dict DENTRO do context manager para evitar DetachedInstanceError
+            return [log.to_dict() for log in logs]
     
     def get_failed_attempts(
         self, 
@@ -364,8 +382,9 @@ class AuditLogger:
             ).order_by(
                 AuditLog.timestamp.desc()
             ).limit(limit).all()
-        
-        return [log.to_dict() for log in logs]
+            
+            # Converter para dict DENTRO do context manager
+            return [log.to_dict() for log in logs]
     
     def get_pii_accesses(
         self, 
@@ -409,8 +428,9 @@ class AuditLogger:
             query = query.filter(or_(*filters))
             
             logs = query.order_by(AuditLog.timestamp.desc()).all()
-        
-        return [log.to_dict() for log in logs]
+            
+            # Converter para dict DENTRO do context manager
+            return [log.to_dict() for log in logs]
     
     def delete_old_logs(self, retention_days: int = 730) -> int:
         """

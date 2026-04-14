@@ -53,7 +53,7 @@ from src.orchestration.serving_layer import ServingLayer
 from src.utils.logger import get_logger
 
 # Observabilidade: Tracing Distribuído (GAP-006) - Comentado temporariamente
-# from src.observability import trace_function, get_tracer, add_span_attributes, get_current_trace_id
+# de src.observability import trace_function, get_tracer, add_span_attributes, get_current_trace_id
 
 logger = get_logger(__name__)
 # tracer = get_tracer(__name__)  # Comentado
@@ -74,7 +74,7 @@ class LambdaArchitecture:
         """
         Inicializar Lambda Architecture
         
-        Args:
+        Argumentos:
             batch_layer: Instância do Batch Layer
             speed_layer: Instância do Speed Layer
             serving_layer: Instância do Serving Layer
@@ -150,10 +150,10 @@ class LambdaArchitecture:
         """
         Processar batch layer para uma data
         
-        Args:
+        Argumentos:
             execution_date: Data de execução (None = ontem)
         
-        Returns:
+        Retorna:
             Resultado do processamento
         """
         if execution_date is None:
@@ -172,11 +172,11 @@ class LambdaArchitecture:
         """
         Executar query via serving layer
         
-        Args:
+        Argumentos:
             query_type: Tipo de query ('ticker', 'comparison', 'aggregated')
             **kwargs: Parâmetros da query
         
-        Returns:
+        Retorna:
             Resultado da query
         """
         logger.info(f"Executing query: {query_type}", extra=kwargs)
@@ -196,7 +196,7 @@ class LambdaArchitecture:
         """
         Obter status de todas as camadas
         
-        Returns:
+        Retorna:
             Status completo
         """
         status = {
@@ -207,7 +207,7 @@ class LambdaArchitecture:
         
         # Batch Layer status
         try:
-            # Check if batch layer has recent data
+            # Verificar if batch layer has recent dados
             from datetime import timedelta
             recent_data = self.batch_layer.get_aggregates(
                 start_date=datetime.now() - timedelta(days=1)
@@ -246,7 +246,7 @@ class LambdaArchitecture:
         """
         Demonstração da arquitetura Lambda
         
-        Args:
+        Argumentos:
             duration_seconds: Duração da demo em segundos
         """
         logger.info(f"Starting Lambda Architecture Demo ({duration_seconds}s)")
@@ -281,7 +281,7 @@ class LambdaArchitecture:
         # 5. Demo queries
         print("5. Demo Queries:\n")
         
-        # Query 1: Ticker data
+        # Consulta 1: Ticker dados
         print("   Query 1: Get PETR4.SA data")
         try:
             result = self.query('ticker', ticker='PETR4.SA')
@@ -290,7 +290,7 @@ class LambdaArchitecture:
         except Exception as e:
             print(f"   ✗ Error: {e}\n")
         
-        # Query 2: Comparison
+        # Consulta 2: Comparison
         print("   Query 2: Compare multiple tickers")
         try:
             result = self.query('comparison', tickers=['PETR4.SA', 'VALE3.SA'])
@@ -339,7 +339,7 @@ if __name__ == "__main__":
     
     args = parser.parse_args()
     
-    # Create Lambda Architecture
+    # Criar Lambda Architecture
     lambda_arch = LambdaArchitecture()
     
     if args.init:

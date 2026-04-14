@@ -58,7 +58,7 @@ class ServingLayer:
         """
         Inicializar Serving Layer
         
-        Args:
+        Argumentos:
             batch_layer: Instância do Batch Layer
             speed_layer: Instância do Speed Layer
             cache_ttl: TTL do cache em segundos

@@ -64,9 +64,12 @@ class BaseExtractor(ABC):
         self.extraction_metadata['extraction_duration_seconds'] = round(extraction_duration, 2)
         self.extraction_metadata['records_extracted'] = len(df)
         
+        # Evita divisão por zero em extrações muito rápidas
+        records_per_sec = len(df) / extraction_duration if extraction_duration > 0 else len(df)
+        
         logger.info(
             f"Extraction completed: {len(df)} records in {extraction_duration:.2f}s "
-            f"({len(df)/extraction_duration:.0f} records/sec)"
+            f"({records_per_sec:.0f} records/sec)"
         )
     
     def get_metadata(self) -> Dict[str, Any]:

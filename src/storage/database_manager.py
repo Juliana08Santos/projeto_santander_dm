@@ -32,7 +32,7 @@ class PostgreSQLManager:
         password: str = 'admin123'
     ):
         """
-        Args:
+        Argumentos:
             host: Host do PostgreSQL
             port: Porta do PostgreSQL
             database: Nome do banco de dados
@@ -87,10 +87,10 @@ class PostgreSQLManager:
         """
         Insere dados de ações no banco (bulk insert)
         
-        Args:
+        Argumentos:
             df: DataFrame com colunas: ticker, timestamp, price, etc.
         
-        Returns:
+        Retorna:
             Número de registros inseridos
         """
         if df.empty:
@@ -125,10 +125,10 @@ class PostgreSQLManager:
         """
         Busca últimos preços de ações
         
-        Args:
+        Argumentos:
             limit: Número de registros por ticker
         
-        Returns:
+        Retorna:
             DataFrame com últimos preços
         """
         query = """
@@ -163,13 +163,13 @@ class PostgreSQLManager:
         """
         Busca histórico de uma ação específica
         
-        Args:
+        Argumentos:
             ticker: Código da ação (ex: PETR4.SA)
             start_date: Data inicial (formato: 2026-02-01)
             end_date: Data final
             limit: Máximo de registros
         
-        Returns:
+        Retorna:
             DataFrame com histórico
         """
         query = """
@@ -209,10 +209,10 @@ class PostgreSQLManager:
         """
         Busca anomalias detectadas
         
-        Args:
+        Argumentos:
             hours: Últimas N horas
         
-        Returns:
+        Retorna:
             DataFrame com anomalias
         """
         query = """

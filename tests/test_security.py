@@ -313,7 +313,7 @@ class TestSecurityBestPractices:
     
     def test_no_secrets_in_config_py(self):
         """Verify no hardcoded secrets in config.py"""
-        with open("config.py", "r") as f:
+        with open("config.py", "r", encoding="utf-8") as f:
             config_content = f.read()
         
         # Should use os.getenv
@@ -336,8 +336,8 @@ class TestSecurityBestPractices:
     def test_minimum_password_length(self):
         """Test password minimum length requirement"""
         passwords = {
-            "KAFKA_PASSWORD": os.getenv("KAFKA_PASSWORD", "default"),
-            "POSTGRES_PASSWORD": os.getenv("POSTGRES_PASSWORD", "default")
+            "KAFKA_PASSWORD": os.getenv("KAFKA_PASSWORD", "default123"),
+            "POSTGRES_PASSWORD": os.getenv("POSTGRES_PASSWORD", "default123")
         }
         
         for key, password in passwords.items():

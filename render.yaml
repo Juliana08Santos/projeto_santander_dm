@@ -1,0 +1,130 @@
+# ============================================
+# RENDER.COM - Pipeline Configuration
+# ============================================
+# Deploy automático via GitHub
+# Free tier: 750 horas/mês
+
+services:
+  # ============================================
+  # OPÇÃO 1: Cron Jobs (RECOMENDADO FREE TIER)
+  # ============================================
+  # Roda em horários específicos, não fica "sempre ligado"
+  # Perfeito para economizar horas do free tier
+  
+  - type: cron
+    name: pipeline-business-hours
+    runtime: python
+    plan: free
+    
+    # SCHEDULE: Segunda a Sexta, 9h-17h, a cada 3 minutos
+    # Total: ~160 execuções/dia × 2min/exec = 320min/dia = 9,600min/mês
+    # Free tier: 750 horas = 45,000 minutos ✅ SOBRA MUITO!
+    schedule: "*/3 9-17 * * 1-5"
+    
+    # Comando a executar
+    buildCommand: pip install -r requirements.txt
+    startCommand: python pipeline_single_run.py
+    
+    # Variáveis de ambiente (defina no Render Dashboard)
+    envVars:
+      - key: ENVIRONMENT
+        value: cloud
+      
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false  # Definir manualmente no dashboard
+      
+      - key: KAFKA_SASL_USERNAME
+        sync: false
+      
+      - key: KAFKA_SASL_PASSWORD
+        sync: false
+      
+      - key: MINIO_ENDPOINT
+        sync: false
+      
+      - key: MINIO_ACCESS_KEY
+        sync: false
+      
+      - key: MINIO_SECRET_KEY
+        sync: false
+      
+      - key: GRAFANA_CLOUD_URL
+        sync: false
+      
+      - key: GRAFANA_CLOUD_USER
+        sync: false
+      
+      - key: GRAFANA_CLOUD_KEY
+        sync: false
+  
+  # Job adicional: Limpeza diária
+  - type: cron
+    name: pipeline-daily-cleanup
+    runtime: python
+    plan: free
+    schedule: "0 3 * * *"  # Todo dia às 3h da manhã
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/cleanup_old_data.py
+    envVars:
+      - key: ENVIRONMENT
+        value: cloud
+  
+  # ============================================
+  # OPÇÃO 2: Web Service (Always-On com Keepalive)
+  # ============================================
+  # Comentado por padrão (consome mais horas free tier)
+  # Descomente se preferir pipeline sempre rodando
+  
+  # - type: web
+  #   name: pipeline-keepalive
+  #   runtime: python
+  #   plan: free
+  #   
+  #   buildCommand: pip install -r requirements.txt
+  #   startCommand: python pipeline_cloud_keepalive.py
+  #   
+  #   # Health check (evita que Render reinicie desnecessariamente)
+  #   healthCheckPath: /health
+  #   
+  #   envVars:
+  #     - key: ENVIRONMENT
+  #       value: cloud
+  #     
+  #     - key: PORT
+  #       value: 8080
+  #     
+  #     # ... mesmas env vars do cron acima
+  #   
+  #   #   IMPORTANTE: Configure UptimeRobot para fazer ping
+  #   # URL: https://pipeline-keepalive.onrender.com/health
+  #   # Intervalo: 5 minutos
+
+# ============================================
+# DEPLOYMENT NOTES
+# ============================================
+# 
+# 1. Push este arquivo para GitHub (root do projeto)
+# 
+# 2. No Render Dashboard:
+#    - New → Blueprint
+#    - Connect repository
+#    - Selecione render.yaml
+#    - Deploy
+# 
+# 3. Adicione secrets no Environment tab:
+#    - KAFKA_SASL_USERNAME (Upstash)
+#    - KAFKA_SASL_PASSWORD (Upstash)
+#    - MINIO_ACCESS_KEY (Cloudflare R2)
+#    - MINIO_SECRET_KEY (Cloudflare R2)
+#    - GRAFANA_CLOUD_KEY (Grafana)
+# 
+# 4. Monitor logs:
+#    - Dashboard → Service → Logs
+#    - Ver execuções em tempo real
+# 
+# 5. Free tier limits:
+#    - 750 horas/mês (compute)
+#    - Cron jobs: contam apenas tempo de execução
+#    - Web services: contam tempo total ligado
+# 
+# ============================================

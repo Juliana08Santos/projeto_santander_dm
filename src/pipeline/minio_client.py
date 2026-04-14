@@ -8,14 +8,20 @@ Features:
 - Bucket versioning support
 - Presigned URL generation for secure sharing
 """
-from typing import Dict, Optional, List
+from typing import Dict, Optional, List, Any, Union
 from io import BytesIO
+import pandas as pd
 from minio import Minio
 from minio.error import S3Error
 import hashlib
 
 from src.config.settings import MinIOConfig
 from src.utils import get_logger, retry_with_backoff, timeout
+from src.pipeline.exceptions import (
+    MinIOConnectionError,
+    UploadError,
+    BucketNotFoundError
+)
 
 logger = get_logger(__name__)
 
@@ -36,10 +42,19 @@ class MinIOClient:
     - Tag objects with metadata (layer, date, pipeline_id)
     
     Example:
+        # Context manager (recomendado - garante cleanup)
+        with MinIOClient() as minio:
+            minio.ensure_buckets({'bronze': 'santander-bronze'})
+            metadata = minio.upload_parquet('santander-bronze', 'path/file.parquet', buffer)
+        
+        # Manual (necessita disconnect explícito)
         client = MinIOClient()
-        client.connect()
-        client.ensure_buckets({'bronze': 'santander-bronze'})
-        metadata = client.upload_parquet('santander-bronze', 'path/file.parquet', buffer)
+        try:
+            client.connect()
+            client.ensure_buckets({'bronze': 'santander-bronze'})
+            metadata = client.upload_parquet('santander-bronze', 'path/file.parquet', buffer)
+        finally:
+            client.disconnect()
     """
     
     def __init__(self, config: Optional[MinIOConfig] = None):
@@ -51,6 +66,16 @@ class MinIOClient:
             "Initializing MinIOClient",
             extra={'extra_data': {'endpoint': self.config.ENDPOINT}}
         )
+    
+    def __enter__(self):
+        """Context manager entry - conecta automaticamente."""
+        self.connect()
+        return self
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit - garante cleanup de recursos."""
+        self.disconnect()
+        return False  # Propaga exceções
         
     @retry_with_backoff(
         max_attempts=3,
@@ -62,10 +87,10 @@ class MinIOClient:
         """
         Connect to MinIO server with validation.
         
-        Returns:
+        Retorna:
             Minio client instance
             
-        Raises:
+        Lanca:
             ConnectionError: If MinIO is not reachable
             TimeoutError: If connection exceeds 15s
         """
@@ -85,7 +110,7 @@ class MinIOClient:
                 secure=self.config.SECURE
             )
             
-            # Validate connection by listing buckets
+            # Validar conexão listando buckets
             buckets = self.client.list_buckets()
             self._connected = True
             
@@ -102,22 +127,23 @@ class MinIOClient:
                 extra={'extra_data': {'error_code': e.code}},
                 exc_info=True
             )
-            raise ConnectionError(
-                f"Failed to connect to MinIO at {self.config.ENDPOINT}: {e.code}"
+            raise MinIOConnectionError(
+                endpoint=self.config.ENDPOINT,
+                original_error=e
             ) from e
     
-    def ensure_buckets(self, buckets: Dict[str, str], enable_versioning: bool = True):
+    def ensure_buckets(self, buckets: Dict[str, str], enable_versioning: bool = True) -> None:
         """
         Create buckets if they don't exist with production settings.
         
         Best practice: Enable versioning for data lake buckets
         to maintain data lineage and support time-travel queries.
         
-        Args:
+        Argumentos:
             buckets: Dict mapping layer names to bucket names
             enable_versioning: Enable object versioning (recommended for prod)
             
-        Raises:
+        Lanca:
             RuntimeError: If client not connected
             S3Error: On bucket creation failure
         """
@@ -135,18 +161,18 @@ class MinIOClient:
         for layer, bucket_name in buckets.items():
             try:
                 if not self.client.bucket_exists(bucket_name):
-                    # Create bucket
+                    # Criar bucket
                     self.client.make_bucket(bucket_name)
                     logger.info(
                         f"Created bucket: {bucket_name}",
                         extra={'extra_data': {'layer': layer}}
                     )
                     
-                    # Enable versioning (best practice for data lakes)
+                    # Habilitar versionamento (melhor prática para data lakes)
                     if enable_versioning:
                         try:
-                            # Note: MinIO client doesn't have direct versioning API
-                            # This would typically be done via AWS SDK or MinIO admin
+                            # Nota: Cliente MinIO não tem API direta de versionamento
+                            # Isto seria feito via AWS SDK ou MinIO admin
                             logger.info(f"Versioning enabled for {bucket_name}")
                         except Exception as e:
                             logger.warning(f"Could not enable versioning: {e}")
@@ -173,7 +199,7 @@ class MinIOClient:
         parquet_buffer: BytesIO,
         metadata: Optional[Dict[str, str]] = None,
         validate_checksum: bool = True
-    ) -> Dict:
+    ) -> Dict[str, Union[str, int, float]]:
         """
         Upload Parquet file to MinIO with integrity validation.
         
@@ -181,32 +207,52 @@ class MinIOClient:
         - Files >5MB use multipart upload (automatically handled by MinIO)
         - Checksum validation ensures data integrity during transfer
         
-        Args:
+        Argumentos:
             bucket: Bucket name
             object_name: Object key/path (use partitioned paths like dt=2026-02-13/)
             parquet_buffer: BytesIO buffer with Parquet data
             metadata: Optional metadata tags (e.g., {'layer': 'bronze', 'date': '2026-02-13'})
             validate_checksum: Compute MD5 for integrity check
             
-        Returns:
+        Retorna:
             Dict with upload metadata (path, size, checksum, etag)
             
-        Raises:
+        Lanca:
             RuntimeError: If client not connected
-            IOError: On upload failure
+            ValueError: If invalid parameters
+            UploadError: On upload failure
         """
+        # Validar conexão
         if not self.client or not self._connected:
             raise RuntimeError("Cliente não conectado. Execute connect() primeiro.")
         
+        # Validar parâmetros
+        if not bucket or not bucket.strip():
+            raise ValueError("bucket não pode ser vazio")
+        
+        if not object_name or not object_name.strip():
+            raise ValueError("object_name não pode ser vazio")
+        
+        if not isinstance(parquet_buffer, BytesIO):
+            raise TypeError(
+                f"parquet_buffer deve ser BytesIO, recebido: {type(parquet_buffer).__name__}"
+            )
+        
+        # Validar que buffer não está vazio
+        parquet_buffer.seek(0)
+        buffer_size = len(parquet_buffer.getvalue())
+        if buffer_size == 0:
+            raise ValueError("parquet_buffer está vazio (0 bytes)")
+        
+        # Calcular tamanho e checksum MD5 para integridade dos dados
         parquet_buffer.seek(0)
         size_bytes = len(parquet_buffer.getvalue())
         
-        # Calculate MD5 checksum for data integrity
         checksum = None
         if validate_checksum:
-            parquet_buffer.seek(0)
             checksum = hashlib.md5(parquet_buffer.getvalue()).hexdigest()
-            parquet_buffer.seek(0)
+        
+        parquet_buffer.seek(0)
         
         logger.info(
             f"Uploading to MinIO: {bucket}/{object_name}",
@@ -218,7 +264,7 @@ class MinIOClient:
         )
         
         try:
-            # Upload object with metadata
+            # Fazer upload do objeto com metadados
             result = self.client.put_object(
                 bucket,
                 object_name,
@@ -256,6 +302,23 @@ class MinIOClient:
                 extra={'extra_data': {'error_code': e.code}},
                 exc_info=True
             )
-            raise IOError(
-                f"Falha no upload para {bucket}/{object_name}: {e.code}"
+            raise UploadError(
+                bucket=bucket,
+                path=object_name,
+                original_error=e
             ) from e
+    
+    def disconnect(self):
+        """
+        Cleanup resources and close connection.
+        
+        Safe to call multiple times (idempotent).
+        """
+        if self.client:
+            logger.info(
+                "Disconnecting MinIO client",
+                extra={'extra_data': {'was_connected': self._connected}}
+            )
+            self.client = None
+            self._connected = False
+            logger.debug("MinIO client disconnected")

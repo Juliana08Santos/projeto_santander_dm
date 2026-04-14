@@ -6,6 +6,7 @@ __pycache__/
 .Python
 env/
 venv/
+.venv/
 ENV/
 build/
 develop-eggs/
@@ -59,12 +60,23 @@ data/gold/*
 !data/gold/.gitkeep
 data/metadata/*
 !data/metadata/.gitkeep
-resultados_kafka/
 *.csv
 
 # Logs
 *.log
 logs/
+
+# Test outputs and coverage
+*test*.txt
+*pytest*.txt
+coverage.xml
+htmlcov/
+.coverage
+.pytest_cache/
+
+# Temporary directories
+resultados_*/
+backup_*/
 
 # Credentials
 .env

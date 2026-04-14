@@ -74,7 +74,7 @@ class RateLimiter:
         if client_id not in self.requests:
             self.requests[client_id] = []
         
-        # Remove requisições antigas
+        # Remover requisições antigas
         cutoff = now - timedelta(seconds=self.window_seconds)
         self.requests[client_id] = [
             req_time for req_time in self.requests[client_id]
@@ -103,7 +103,7 @@ if __name__ == "__main__":
     print(" Módulo de Segurança Avançada")
     print("Requisito 5: Segurança de Dados\n")
     
-    # Teste Token Manager
+    # Testare token Manager
     tm = TokenManager()
     token = tm.generate_token("user123")
     print(f"[OK] Token JWT gerado: {token[:50]}...")
@@ -111,14 +111,14 @@ if __name__ == "__main__":
     payload = tm.verify_token(token)
     print(f"[OK] Token verificado: {payload}\n")
     
-    # Teste Data Integrity
+    # Testare dados Integrity
     di = DataIntegrityChecker("secret-key-123")
     data = "dados sensíveis"
     sig = di.generate_signature(data)
     print(f"[OK] Assinatura HMAC: {sig}")
     print(f"[OK] Verificação: {di.verify_signature(data, sig)}\n")
     
-    # Teste Rate Limiter
+    # Testare Rate Limiter
     rl = RateLimiter(max_requests=5, window_seconds=10)
     print("[OK] Rate Limiter:")
     for i in range(7):

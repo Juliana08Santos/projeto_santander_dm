@@ -1,6 +1,17 @@
 -- Script de inicialização do PostgreSQL + TimescaleDB
 -- Executado automaticamente na primeira vez que o container sobe
 
+-- Garantir que o usuário admin existe e tem a senha correta
+DO $$ 
+BEGIN
+    -- Resetar senha do usuário admin (criado via POSTGRES_USER no docker-compose)
+    EXECUTE 'ALTER USER admin WITH PASSWORD ''admin123''';
+    RAISE NOTICE 'User admin password configured successfully!';
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE NOTICE 'User admin already configured';
+END $$;
+
 -- Habilitar extensão TimescaleDB
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
